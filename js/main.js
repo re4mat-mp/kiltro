@@ -11,6 +11,7 @@ import { buildRig, buildSails, buildDeckGear } from './rig.js';
 import { buildInterior } from './interior.js';
 import { buildMachinery, buildRuns, buildTender } from './systems.js';
 import { TOUR } from './tour.js';
+import { createWalk } from './walk.js';
 
 // ---------- Layers ----------
 export const LAYERS = [
@@ -254,6 +255,7 @@ function focusOn(p) {
 
 labelRenderer.domElement.addEventListener('pointerdown', (e) => { ptr.downX = e.clientX; ptr.downY = e.clientY; });
 labelRenderer.domElement.addEventListener('pointerup', (e) => {
+  if (state.walking) return; // inside, walk.js decides between walking and opening a card
   if (Math.hypot(e.clientX - ptr.downX, e.clientY - ptr.downY) > 6) return;
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -378,7 +380,8 @@ function refreshLabels() {
   // In an outside step of the tour, only the part being explained keeps its label.
   const focus = !inside && state.focusLabel;
   const show = state.labels || tourIdx >= 0;
-  for (const o of labelObjs) o.visible = show && (!INNER.has(o.userData.layer) || inside) && !(state.plan) && (!focus || o.userData.id === focus);
+  // walking inside, the names would float through the walls: tapping a piece shows its card instead
+  for (const o of labelObjs) o.visible = show && (!INNER.has(o.userData.layer) || inside) && !(state.plan) && !state.walking && (!focus || o.userData.id === focus);
 }
 
 function buildUI() {
@@ -410,6 +413,8 @@ function buildUI() {
   document.getElementById('panelToggle').onclick = () => document.body.classList.toggle('panel-open');
   document.getElementById('tourBtn').onclick = () => startTour();
   document.getElementById('helpBtn').onclick = () => document.getElementById('help').hidden = false;
+  document.querySelectorAll('[data-walk]').forEach(b => b.onclick = () => enterWalk());
+  document.getElementById('walkExit').onclick = exitWalk;
   document.getElementById('helpClose').onclick = () => document.getElementById('help').hidden = true;
   syncLayerVisibility();
 }
@@ -452,12 +457,46 @@ function endTour() {
   state.cutH = null; state.cutL = false; applyClipping(); garageTarget = 0; syncLayerVisibility(); view('general');
 }
 
+// ---------- Walking inside ----------
+const walk = createWalk({ scene, boat, renderer, dom: labelRenderer.domElement, PARTS, partOf, visibleDeep, select, hemi, camera: persp });
+let panelWasOpen = false;
+function enterWalk(opts = {}) {
+  if (walk.active || walk.busy) return;
+  // leave whatever was going on: the tour, a part on its own, a drawing, cuts, the exploded view
+  if (tourIdx >= 0) { tourIdx = -1; document.body.classList.remove('touring'); tourBox.hidden = true; }
+  if (soloPart) solo(soloPart);
+  select(null); setPlan(null); fly = null; underMode = false;
+  for (const l of LAYERS) l.on = !['electrico', 'agua', 'combustible'].includes(l.id);
+  document.querySelectorAll('#layers input').forEach((inp, i) => inp.checked = LAYERS[i].on);
+  state.explode = 0; document.getElementById('explode').value = 0; applyExplode();
+  state.ghostHull = false; document.getElementById('ghost').checked = false; applyGhost();
+  state.cutH = state.cutHUser = null; state.cutL = state.cutLUser = false;
+  document.getElementById('cut').value = 4; document.getElementById('cutL').checked = false; applyClipping();
+  garageTarget = 0; state.focusLabel = null; state.walking = true; syncLayerVisibility();
+  panelWasOpen = document.body.classList.contains('panel-open');
+  document.body.classList.add('walking'); document.body.classList.remove('panel-open');
+  controls.enabled = false;
+  // the soles are below the waterline: lower the sea under them while inside (from the windows it looks the same)
+  env.ocean.position.y = -0.6;
+  walk.enter(opts);
+}
+function exitWalk() {
+  walk.exit(() => {
+    state.walking = false; document.body.classList.remove('walking'); env.ocean.position.y = 0;
+    if (panelWasOpen) document.body.classList.add('panel-open');
+    // hand the camera back to the orbit controls where it stands (at the hatch), then step out to the cockpit
+    controls.enabled = true;
+    controls.target.copy(camera.position).add(new THREE.Vector3(0, 0, -3).applyQuaternion(camera.quaternion));
+    refreshLabels(); view('cockpit');
+  });
+}
+
 // ---------- Loop ----------
 const clock = new THREE.Clock();
 let garageF = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
-  if (fly) {
+  if (fly && !walk.active) {
     const k = Math.min(1, (performance.now() - fly.start) / fly.ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e);
     if (k >= 1) fly = null;
@@ -468,14 +507,18 @@ function frame() {
   if (!state.plan) env.setUnder(camera.position.y < -0.05);
   if (!state.plan) {
     // gentle swell: heave, roll and pitch about the middle of the boat
-    const t = clock.elapsedTime, k = state.explode > 0.05 || state.cutH != null || state.cutL ? 0.3 : 1;
+    // (inside, a softer roll: the view moves with the boat)
+    const t = clock.elapsedTime, k = state.explode > 0.05 || state.cutH != null || state.cutL || walk.active ? 0.3 : 1;
     floater.position.y = 0.05 * Math.sin(t * 0.7) * k;
     floater.rotation.x = 0.016 * Math.sin(t * 0.55) * k;
     floater.rotation.z = 0.006 * Math.sin(t * 0.8 + 1) * k;
   }
-  // stay above the sea, except when you chose to look under water
-  if (camera === persp && !underMode && camera.position.y < 0.6) camera.position.y = 0.6;
-  controls.update();
+  if (walk.active) walk.update(dt);
+  else {
+    // stay above the sea, except when you chose to look under water
+    if (camera === persp && !underMode && camera.position.y < 0.6) camera.position.y = 0.6;
+    controls.update();
+  }
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -512,6 +555,8 @@ if (location.hash === '#tour') startTour();
   if (q.has('step')) { startTour(); tourIdx = Math.min(TOUR.length, +q.get('step')) - 1; showStep(); }
   if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); fly = null; camera.position.set(c[0], c[1], c[2]); controls.target.set(c[3], c[4], c[5]); controls.update(); }
   if (q.has('shot') && q.has('step')) select(null);
+  // ?walk goes straight inside; ?walk=x,z,yaw,pitch stands you at that spot (boat metres, radians)
+  if (q.has('walk')) { const w = (q.get('walk') || '').split(',').filter(Boolean).map(Number); enterWalk(w.length ? { instant: true, x: w[0], z: w[1], yaw: w[2], pitch: w[3] } : { instant: true }); }
 }
-window.__boat = { PARTS, view, setPlan, select, state, scene, camera: () => camera, layerGroups, applyGarage, toggleGarage, startTour, renderer, ready: performance.now() };
+window.__boat = { walk, enterWalk, exitWalk, PARTS, view, setPlan, select, state, scene, camera: () => camera, layerGroups, applyGarage, toggleGarage, startTour, renderer, ready: performance.now() };
 document.getElementById('loading').remove();

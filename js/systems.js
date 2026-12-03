@@ -47,7 +47,7 @@ export function buildMachinery() {
     label: [S.propX, -1.0, 0] }));
 
   // Generator in the bilge under the saloon.
-  const gen = group(box(0.75, 0.5, 0.5, mat(0xe8e8e4, { rough: 0.5 }), 9.1, -0.32, 0), box(0.2, 0.08, 0.3, mat(0x2e7d32), 9.1, -0.05, 0));
+  const gen = group(box(0.75, 0.5, 0.5, mat(0xe8e8e4, { rough: 0.5 }), 9.1, -0.32, 0), box(0.2, 0.08, 0.3, mat(0x2e7d32), 9.1, -0.11, 0)); // stays under the saloon sole
   out.push(lbl(gen, { id: 'generador', name: 'Generador', layer: 'motor', src: 'fábrica',
     info: 'Generador Onan de 9,5 kVA (opcional), metido en la sentina debajo del piso del salón, dentro de una caja insonorizada. Da 230 V en el puerto o fondeado: aire acondicionado, microondas, cargadores.',
     label: [9.1, 0.35, 0] }));

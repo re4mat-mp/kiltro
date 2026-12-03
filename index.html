@@ -76,6 +76,16 @@
     .tag { font-size: 11px; }
     body.touring #card { display: none !important; }
   }
+  /* Walking inside: only the way out, the room name and the cards */
+  #walkExit { display: none; }
+  body.walking #walkExit { display: inline-block; }
+  body.walking #panel, body.walking #tourBtn, body.walking #walkBtn, body.walking #panelToggle, body.walking #soloBar, body.walking #tour { display: none !important; }
+  body.walking #card .row { display: none; }
+  body.walking .labels { cursor: pointer; }
+  #walkChip { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(16,32,46,.8); color: #fff; border-radius: 14px; padding: 7px 14px; font-size: 14px; font-weight: 600; text-align: center; pointer-events: none; max-width: calc(100vw - 24px); }
+  #walkChip small { display: block; font-weight: 400; font-size: 12px; opacity: .85; margin-top: 2px; }
+  .grid .wide { grid-column: 1 / -1; }
+  @media (max-width: 700px) { header { gap: 6px; } header button { padding: 8px 10px; } }
   /* ?shot: a clean frame for the link-preview picture */
   body.shot header, body.shot #panel, body.shot .labels, body.shot #help, body.shot #card, body.shot #tour { display: none !important; }
 </style>
@@ -93,7 +103,9 @@
 <header>
   <h1>Kiltro <small>Jeanneau 57</small></h1>
   <div class="sp"></div>
+  <button id="walkBtn" data-walk>Entrar</button>
   <button id="tourBtn" class="primary">▶ Recorrido</button>
+  <button id="walkExit" class="primary">Salir a cubierta</button>
   <button id="helpBtn" aria-label="Ayuda">?</button>
   <button id="panelToggle" aria-label="Panel">☰</button>
 </header>
@@ -105,6 +117,7 @@
     <button data-view="proa">Proa</button><button data-view="popa">Popa</button>
     <button data-view="arriba">Arriba</button><button data-view="bajo">Bajo el agua</button>
     <button data-view="cockpit">Cockpit</button><button data-view="salon">Salón</button>
+    <button data-walk class="wide">Entrar y caminar por dentro</button>
   </div>
 
   <h2>Planos</h2>
@@ -139,11 +152,13 @@
 
 <div id="card" hidden></div>
 <div id="tour" hidden></div>
+<div id="walkChip" hidden></div>
 <div id="soloBar" hidden><span>Mirando: <b id="soloName"></b></span><button id="soloExit">Ver todo</button></div>
 
 <div id="help" hidden><div class="box">
   <h3>Cómo usarlo</h3>
   <p><b>Girar:</b> arrastra con un dedo (o con el mouse).<br><b>Acercar:</b> pellizca con dos dedos (o la rueda del mouse).<br><b>Mover:</b> arrastra con dos dedos (o con el botón derecho).</p>
+  <p><b>Entrar:</b> bajas por la escala y caminas por dentro. Toca el piso donde quieres ir, arrastra para mirar alrededor y pellizca para ver más o menos. Tocar un mueble muestra qué es. "Salir a cubierta" te lleva de vuelta afuera.</p>
   <p><b>Tocar una pieza</b> muestra qué es. "Ver sola" la deja aislada; "Acercar" vuela hasta ella.</p>
   <p><b>Capas:</b> prende y apaga grupos (velas, interior, cables…).<br><b>Despiece:</b> separa la cubierta, el mástil y la quilla para ver lo de adentro.<br><b>Planos:</b> la planta y el perfil como un dibujo técnico.</p>
   <p>Las etiquetas de color dicen de dónde viene cada cosa: <span class="src src-fábrica">Dato de fábrica</span> <span class="src src-fotos">Fotos de Kiltro</span> <span class="src">Estimado</span> <span class="src src-ilustrativo">Ilustrativo</span></p>

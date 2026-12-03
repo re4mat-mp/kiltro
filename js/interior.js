@@ -246,11 +246,12 @@ export function buildInterior() {
   }
   {
     const M = kit();
-    const fhead = group(cabinet(M, 12.9, lo + 0.43, 1.25, 0.95, 0.8, 0.6, { axis: 'z', side: -1, doors: 2 }),
-      worktop(M, M.corian, 12.9, lo + 0.85, 1.25, 0.97, 0.62, ['z+']),
-      at(cyl(0.17, 0.13, 0.05, M.china, 20), [12.9, lo + 0.895, 1.2]),
-      at(cyl(0.012, 0.012, 0.16, M.chrome, 8), [12.9, lo + 0.95, 1.43]),
-      head(M, 12.75, lo + 0.05, 0.55, 1));
+    // outboard of the door, so the way in from the saloon stays clear
+    const fhead = group(cabinet(M, 12.9, lo + 0.43, 1.45, 0.95, 0.8, 0.5, { axis: 'z', side: -1, doors: 2 }),
+      worktop(M, M.corian, 12.9, lo + 0.85, 1.45, 0.97, 0.52, ['z+']),
+      at(cyl(0.17, 0.13, 0.05, M.china, 20), [12.9, lo + 0.895, 1.4]),
+      at(cyl(0.012, 0.012, 0.16, M.chrome, 8), [12.9, lo + 0.95, 1.63]),
+      head(M, 12.75, lo + 0.05, 0.8, 1));
     out.push(part(bake(fhead, inHull), { id: 'bano-proa', name: 'Baño de la cabina de proa', layer: 'interior', src: 'estimado',
       info: 'Baño privado de la cabina de proa, con ducha. Lado y tamaño estimados: no está en las fotos.' }));
   }
