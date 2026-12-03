@@ -237,13 +237,17 @@ export const helmTex = () => memo('helm', () => {
   return t;
 });
 
-// Baked shadow for a transom step pocket: the back wall is dark under the top lip and in the corners, lighter low down.
+// The moulded panel the transom treads sit on (panel 1.15 x 0.66 m, treads' tops at 0.17/0.37/0.57 above the door foot):
+// off-white, a faint rim of the recess, and a soft shade line under each tread.
 export const pocketTex = () => memo('pocket', () => {
-  const c = canvas(64, 32), g = c.getContext('2d');
-  g.fillStyle = '#e4e6e7'; g.fillRect(0, 0, 64, 32); // same white as the transom
-  const v = g.createLinearGradient(0, 0, 0, 32); v.addColorStop(0, 'rgba(60,70,80,0.30)'); v.addColorStop(0.45, 'rgba(60,70,80,0.08)'); v.addColorStop(1, 'rgba(60,70,80,0)');
-  g.fillStyle = v; g.fillRect(0, 0, 64, 32);
-  g.fillStyle = 'rgba(60,70,80,0.22)'; g.fillRect(0, 0, 64, 1.5); g.fillRect(0, 0, 1.5, 32); g.fillRect(62.5, 0, 1.5, 32); // soft rim of the recess
+  const c = canvas(128, 64), g = c.getContext('2d');
+  g.fillStyle = '#eceeee'; g.fillRect(0, 0, 128, 64);
+  for (const yt of [0.57, 0.37, 0.17]) { // canvas y = (panelTop 0.72 - y) / 0.66 * 64
+    const y = (0.72 - yt) / 0.66 * 64, v = g.createLinearGradient(0, y, 0, y + 9);
+    v.addColorStop(0, 'rgba(60,70,80,0.30)'); v.addColorStop(1, 'rgba(60,70,80,0)');
+    g.fillStyle = v; g.fillRect(10, y, 108, 9);
+  }
+  g.fillStyle = 'rgba(60,70,80,0.12)'; g.fillRect(0, 0, 128, 1.5); g.fillRect(0, 0, 1.5, 64); g.fillRect(126.5, 0, 1.5, 64); g.fillRect(0, 62.5, 128, 1.5);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 });
@@ -255,8 +259,8 @@ export const bandTex = () => memo('band', () => {
   g.fillStyle = s; g.fillRect(0, 0, 2048, 32);
   g.fillStyle = '#4a5157'; g.fillRect(0, 0, 2048, 2); g.fillRect(0, 30, 2048, 2); // dark edges of the strip
   g.fillStyle = '#c9ced3'; g.fillRect(780, 4, 488, 24); g.strokeStyle = '#6b737a'; g.lineWidth = 1; g.strokeRect(780.5, 4.5, 487, 23); // inset name plate
-  g.fillStyle = '#3d444a'; g.font = '15px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('J E A N N E A U   Y A C H T', 1024, 17);
+  g.fillStyle = '#3d444a'; g.font = '600 14px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('J E A N N E A U   Y A C H T S', 1024, 17);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 });

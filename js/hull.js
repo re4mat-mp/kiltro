@@ -4,7 +4,7 @@ import { S, COLORS } from './specs.js';
 import { L, halfBeam, keelY, sheerY, hullPoint, hullZAt, tOf, deckY, loft, fan, foil, mergeGeos, smooth, lerp } from './geom.js';
 import { part, mat, box, cyl, group, rbox, bake, texMat, vertexUV, shade } from './parts.js';
 import { nameTex, pocketTex, teakDeckTex, nonSkidTex, bandTex, oakTex, instrumentsTex, ATLAS } from './textures.js';
-import { hatch } from './exterior.js';
+import { hatch, treadShape } from './exterior.js';
 
 // Hull paint by height: antifouling, boot stripe, white topsides; light grey inside.
 function hullMaterial() {
@@ -108,36 +108,43 @@ function namePlate() {
 }
 
 // ---- Garage door (folds down into a swim platform) and its steps ----
-// The door is a thick slab with three rectangular pockets cut into it (photo 2): vertical side walls, a flat teak
-// tread at the bottom, a dark baked-shadow back. The fixed teak platform is built in low at the waterline.
+// Photo 2: a shallow, light, moulded panel (rounded rectangle, recessed a couple of cm) with three lens-shaped teak treads
+// bowed out in plan, each with a thin white nosing and a soft shade line under it. A fourth, shorter lens set into the deck
+// edge above the polished band is the top step. The fixed platform is only a thin teak lip at the foot of the transom.
+function lens(len, d, th, m) { // flat lens-shaped slab: straight edge at x = 0, bowed aft (-x), base at y = 0, th thick
+  const g = new THREE.ExtrudeGeometry(treadShape(len, d), { depth: th, bevelEnabled: false, curveSegments: 10 });
+  g.rotateX(-Math.PI / 2); g.rotateY(Math.PI / 2);
+  return new THREE.Mesh(vertexUV(g, 1.0), m);
+}
+function lensTread(len, d, x, yTop, teakM, rimM) {
+  const g = new THREE.Group();
+  const top = lens(len, d, 0.02, teakM); top.position.set(x, yTop - 0.02, 0);
+  const rim = lens(len + 0.03, d + 0.012, 0.03, rimM); rim.position.set(x + 0.004, yTop - 0.034, 0);
+  g.add(top, rim);
+  return g;
+}
 export function buildGarageDoor() {
   const G = garageDims();
   const h = G.y1 - G.y0, T = 0.16, face = -0.07; // slab spans x = face .. face + T (into the garage)
   const door = new THREE.Group();
   const teak = mat(0xffffff, { rough: 0.8 }); teak.map = teakDeckTex(); teak.userData.tile = 1.0;
   const hullM = mat(COLORS.hull, { rough: 0.3 });
-  const pw = 0.95, ph = 0.2, pitch = 0.245, top0 = h - 0.06, depth = 0.035; // shallow recesses, a few cm deep
-  // slab outline with the three pockets as holes; shape x -> boat z, shape y -> up, extrusion -> aft to fore
+  const pw = 1.15, pb = 0.06, pt = 0.72, rec = 0.025, tops = [0.17, 0.37, 0.57]; // panel width, bottom/top (door-local y), recess depth
+  // slab outline with the rounded panel as a hole; shape x -> boat z, shape y -> up, extrusion -> aft to fore
   const sh = new THREE.Shape([new THREE.Vector2(-G.hw, 0), new THREE.Vector2(G.hw, 0), new THREE.Vector2(G.hw, h), new THREE.Vector2(-G.hw, h)]);
-  const rects = [];
-  for (let k = 0; k < 3; k++) {
-    const yt = top0 - k * pitch, yb = yt - ph;
-    const p = new THREE.Path(); p.moveTo(-pw / 2, yb); p.lineTo(-pw / 2, yt); p.lineTo(pw / 2, yt); p.lineTo(pw / 2, yb); p.lineTo(-pw / 2, yb);
-    sh.holes.push(p); rects.push([yb, yt]);
-  }
-  const sg = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false });
+  const p = new THREE.Path(), r = 0.08, x0 = -pw / 2, x1 = pw / 2;
+  p.moveTo(x0 + r, pb); p.lineTo(x1 - r, pb); p.absarc(x1 - r, pb + r, r, -Math.PI / 2, 0); p.lineTo(x1, pt - r);
+  p.absarc(x1 - r, pt - r, r, 0, Math.PI / 2); p.lineTo(x0 + r, pt); p.absarc(x0 + r, pt - r, r, Math.PI / 2, Math.PI);
+  p.lineTo(x0, pb + r); p.absarc(x0 + r, pb + r, r, Math.PI, Math.PI * 1.5);
+  sh.holes.push(p);
+  const sg = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false, curveSegments: 6 });
   sg.rotateY(-Math.PI / 2); sg.translate(face + T, 0, 0); // the extrusion runs from x=0 to x=-T: now face..face+T
   door.add(new THREE.Mesh(sg, hullM));
-  // recess backs (white like the transom, a soft baked shadow under the lip) and the treads: teak tops that stick out
-  // of the recess, each with a rounded white nosing that catches the light
+  // the panel back: off-white with the soft shade lines under each tread painted in (pocketTex)
   const back = new THREE.MeshStandardMaterial({ map: pocketTex(), roughness: 0.4 });
-  for (const [yb, yt] of rects) {
-    const bp = new THREE.Mesh(new THREE.PlaneGeometry(pw, yt - yb), back); bp.rotation.y = -Math.PI / 2;
-    bp.position.set(face + depth, (yb + yt) / 2, 0); door.add(bp);
-    const tx0 = face - 0.085, tx1 = face + depth; // tread spans aft of the face to the recess back
-    door.add(box(tx1 - tx0, 0.022, pw + 0.02, teak, (tx0 + tx1) / 2, yb + 0.011, 0));
-    const nose = rbox(0.03, 0.05, pw + 0.02, 0.014, hullM, tx0 - 0.0, yb - 0.005, 0); door.add(nose);
-  }
+  const bp = new THREE.Mesh(new THREE.PlaneGeometry(pw, pt - pb), back); bp.rotation.y = -Math.PI / 2;
+  bp.position.set(face + rec, (pb + pt) / 2, 0); door.add(bp);
+  for (const yt of tops) door.add(lensTread(0.95, 0.12, face + rec, yt, teak, hullM));
   // the inner face is teak too: lowered, the door is a teak platform
   door.add(box(0.02, h - 0.04, 2 * G.hw - 0.04, teak, face + T + 0.01, h / 2, 0));
   const name = namePlate(); name.position.set(-0.072, 0.55, 0.98); door.add(name);
@@ -145,11 +152,12 @@ export function buildGarageDoor() {
   const pivot = new THREE.Group(); pivot.position.set(0, G.y0, 0); pivot.add(door);
   pivot.userData.open = 0;
   pivot.userData.setOpen = (f) => { pivot.userData.open = f; door.rotation.z = f * Math.PI / 2; };
-  // fixed platform: a white hull-coloured block tucked up against the foot of the transom, down to the waterline, with
-  // only a thin teak top, so it reads as part of the hull (no gap, no floating edge)
-  const skirt = box(0.5, G.y0 - 0.025, 2 * G.hw + 0.08, hullM, -0.17, (G.y0 - 0.025) / 2, 0);
-  const step = box(0.46, 0.03, 2 * G.hw + 0.06, teak, -0.2, G.y0 - 0.015, 0); vertexUV(step.geometry, 1.0);
-  return part(group(pivot, skirt, step), { id: 'porton', name: 'Portón de popa / plataforma de baño', layer: 'cubierta', src: 'fotos',
+  // fixed platform: just the folded-up door's bottom edge (a thin white skirt at the transom foot) and a thin teak lip
+  const skirt = box(0.06, G.y0 - 0.025, 2 * G.hw + 0.08, hullM, -0.045, (G.y0 - 0.025) / 2, 0);
+  const step = box(0.11, 0.025, 2 * G.hw + 0.06, teak, -0.105, G.y0 - 0.0125, 0); vertexUV(step.geometry, 1.0);
+  // the top step: a short teak lens set into the deck edge, just above the polished band, between the gate posts
+  const topStep = lensTread(0.7, 0.1, 0.07, deckY(0, 0) + 0.008, teak, hullM);
+  return part(group(pivot, bake(group(skirt, step, topStep))), { id: 'porton', name: 'Portón de popa / plataforma de baño', layer: 'cubierta', src: 'fotos',
     info: 'El espejo de popa baja con un motor eléctrico: queda como plataforma de baño y abre el garaje donde va el bote auxiliar. En las fotos de Kiltro se ven sus tres escalones de teca, metidos en el espejo. Prueba el botón "Abrir garaje".',
     label: [-0.4, 0.9, 0], door: pivot });
 }
