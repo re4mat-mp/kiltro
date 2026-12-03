@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { S, COLORS } from './specs.js';
 import { L, halfBeam, keelY, sheerY, hullPoint, hullZAt, tOf, deckY, loft, fan, foil, mergeGeos, smooth, lerp } from './geom.js';
 import { part, mat, box, cyl, group } from './parts.js';
+import { nameTex } from './textures.js';
 
 // Hull paint by height: antifouling, boot stripe, white topsides; light grey inside.
 function hullMaterial() {
@@ -67,11 +68,10 @@ export function buildHull() {
   const tg = new THREE.ShapeGeometry(shape, 8); tg.rotateY(-Math.PI / 2);
   const transom = new THREE.Mesh(tg, mat(COLORS.hull, { rough: 0.3, side: THREE.DoubleSide }));
 
-  // Name on the transom, the steel band with the builder's name.
+  // The steel band across the transom. The name itself is on the garage door (buildGarageDoor), as on Kiltro.
   const band = box(0.03, 0.05, 2 * halfBeam(0) * 0.92, mat(COLORS.metal, { metal: 0.9, rough: 0.25 }), -0.02, G.y1 + 0.07, 0);
-  const name = namePlate('Kiltro'); name.position.set(-0.03, G.y1 - 0.18, 0.75);
 
-  out.push(part(group(hull, transom, band, name), {
+  out.push(part(group(hull, transom, band), {
     id: 'casco', name: 'Casco', layer: 'casco', src: 'estimado',
     info: 'Casco de fibra de vidrio diseñado por Philippe Briand. 17,28 m de casco y 5,00 m de manga. La forma está modelada a partir de las medidas de fábrica; las curvas finas son estimadas.',
     label: [9, 1.9, 2.7] }));
@@ -92,12 +92,10 @@ export function buildHull() {
 
 export function garageDims() { return { hw: 1.12, y0: 0.34, y1: 1.12, depth: 1.95 }; }
 
-function namePlate(text) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
-  const g = c.getContext('2d'); g.fillStyle = '#111'; g.font = 'italic 600 78px Georgia, serif'; g.textBaseline = 'middle';
-  g.fillText(text, 10, 66);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+// "Kiltro" in the real boat's hand lettering (textures.js), to starboard of the steps on the garage door.
+function namePlate() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.125), new THREE.MeshStandardMaterial({ map: nameTex(), transparent: true,
+    roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -2 }));
   m.rotation.y = -Math.PI / 2;
   return m;
 }
@@ -111,6 +109,7 @@ export function buildGarageDoor() {
   door.add(panel);
   const teak = mat(COLORS.deck, { rough: 0.8 });
   for (let k = 0; k < 3; k++) door.add(box(0.16, 0.03, 1.1, teak, -0.11, 0.14 + k * 0.25, 0));
+  const name = namePlate(); name.position.set(-0.072, 0.53, 0.84); door.add(name);
   const pivot = new THREE.Group(); pivot.position.set(0, G.y0, 0); pivot.add(door);
   pivot.userData.open = 0;
   pivot.userData.setOpen = (f) => { pivot.userData.open = f; door.rotation.z = f * Math.PI / 2; };

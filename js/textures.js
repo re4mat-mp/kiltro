@@ -1,0 +1,176 @@
+// Procedural textures for the interior, drawn once on small canvases and shared: light oak, the teak-and-holly
+// sole, cream leather, bed linen, the nav-station instruments, and the hand-lettered name on the stern.
+// Nothing is downloaded: every texture is a few milliseconds of drawing at load.
+import * as THREE from 'three';
+
+const cache = new Map();
+const memo = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
+
+function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// Tileable value noise on a periodic lattice (period px cells across the texture).
+function noise2(seed, period) {
+  const r = rng(seed), g = new Float32Array(period * period).map(() => r());
+  const at = (i, j) => g[((j % period + period) % period) * period + ((i % period + period) % period)];
+  return (u, v) => { // u, v in [0, 1)
+    const x = u * period, y = v * period, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+}
+
+function toTexture(c, { srgb = true, aniso = 4 } = {}) {
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso;
+  return t;
+}
+
+// Fill a canvas pixel by pixel: f(u, v, x, y) returns [r, g, b]. The texture is returned at once, filled with a
+// flat base colour, and painted in slices of rows after the first frame: the boat shows up first and the grain
+// fades in a moment later, without holding up the load on a phone.
+const queue = [];
+let running = false;
+function step() {
+  const job = queue[0];
+  if (job && job.next().done) queue.shift();
+  if (queue.length) setTimeout(step, 0); else running = false;
+}
+function paint(size, base, f) {
+  const c = canvas(size), g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, size, size);
+  const tex = toTexture(c), rows = 32;
+  queue.push((function* () {
+    const img = g.createImageData(size, rows), d = img.data;
+    for (let y0 = 0; y0 < size; y0 += rows) {
+      for (let y = y0; y < y0 + rows; y++) for (let x = 0; x < size; x++) {
+        const [r, gg, b] = f(x / size, y / size, x, y), k = ((y - y0) * size + x) * 4;
+        d[k] = r; d[k + 1] = gg; d[k + 2] = b; d[k + 3] = 255;
+      }
+      g.putImageData(img, 0, y0);
+      yield;
+    }
+    tex.needsUpdate = true;
+  })());
+  if (!running) { running = true; requestAnimationFrame(() => setTimeout(step, 0)); }
+  return tex;
+}
+const mix = (a, b, t) => a + (b - a) * t;
+
+// Light honey oak, the grain running along u. One tile = 0.8 m.
+export const oakTex = () => memo('oak', () => {
+  const warp = noise2(11, 6), fine = noise2(12, 64), fleck = noise2(13, 128), band = noise2(14, 4);
+  return paint(512, '#c99a63', (u, v) => {
+    const g = v + 0.008 * warp(u, v) + 0.002 * fine(u, v);
+    const ring = 0.5 + 0.5 * Math.sin(2 * Math.PI * (6 * g + 0.35 * band(u, v)));
+    const line = Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * 52 * g), 12);
+    const t = 0.24 * ring + 0.3 * line + 0.16 * fleck(u, v) - 0.04;
+    return [mix(222, 176, t), mix(181, 128, t), mix(128, 80, t)];
+  });
+});
+
+// Teak planks with light holly fillets, the planks running fore and aft along u. One tile = 1.2 m, 12 planks.
+export const soleTex = () => memo('sole', () => {
+  const warp = noise2(21, 8), fine = noise2(22, 96), tone = rng(23);
+  const plank = Array.from({ length: 12 }, () => [tone() * 0.35, tone()]);
+  return paint(512, '#a46c3e', (u, v, x, y) => {
+    const pw = 512 / 12, p = Math.floor(y / pw), inP = y - p * pw;
+    if (inP < 2.5) return [214, 200, 170]; // holly fillet
+    const [shade, ph] = plank[p];
+    const g = v * 12 + ph * 7 + 0.25 * warp(u, v);
+    const line = Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * (9 * g)), 10);
+    const t = shade + 0.3 * line + 0.18 * fine(u, v) + (inP < 4 || inP > pw - 1.5 ? 0.18 : 0);
+    return [mix(204, 140, t), mix(136, 86, t), mix(80, 44, t)];
+  });
+});
+
+// Cream leather with a soft pebbled grain. One tile = 0.5 m.
+export const leatherTex = () => memo('leather', () => {
+  const big = noise2(31, 6), mid = noise2(32, 40), peb = noise2(33, 160);
+  return paint(256, '#ebe2d0', (u, v) => {
+    const t = 0.35 * big(u, v) + 0.3 * mid(u, v) + 0.35 * Math.pow(peb(u, v), 2);
+    return [mix(244, 222, t), mix(238, 214, t), mix(224, 196, t)];
+  });
+});
+
+// Bed linen: a fine weave. One tile = 0.25 m.
+export const linenTex = () => memo('linen', () => {
+  const slub = noise2(41, 32), n = noise2(42, 128);
+  return paint(256, '#f2efe6', (u, v, x, y) => {
+    const warpT = 0.5 + 0.5 * Math.sin(2 * Math.PI * 96 * u), weftT = 0.5 + 0.5 * Math.sin(2 * Math.PI * 96 * v);
+    const over = ((x >> 1) + (y >> 1)) & 1 ? warpT : weftT;
+    const t = 0.35 * over + 0.25 * slub(u * 0.5, v) + 0.2 * n(u, v);
+    return [mix(250, 226, t), mix(248, 222, t), mix(242, 212, t)];
+  });
+});
+
+// The nav-station panel as one small atlas: breaker panel (left), chart plotter (top right), VHF radio (bottom right).
+export const ATLAS = { panel: [0, 0, 0.5, 1], plotter: [0.5, 0, 1, 0.62], vhf: [0.5, 0.62, 1, 1] };
+export const instrumentsTex = () => memo('instruments', () => {
+  const c = canvas(512, 256), g = c.getContext('2d');
+  // breaker panel
+  g.fillStyle = '#2b2f34'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#3a3f45'; g.fillRect(8, 8, 240, 240);
+  for (let r = 0; r < 7; r++) for (let k = 0; k < 6; k++) {
+    const x = 22 + k * 37, y = 60 + r * 26;
+    g.fillStyle = '#111'; g.fillRect(x, y, 16, 18);
+    g.fillStyle = '#e8e8e8'; g.fillRect(x + 3, y + ((r + k) % 3 ? 3 : 9), 10, 6);
+    g.fillStyle = (r * 6 + k) % 5 ? '#c62828' : '#2e7d32'; g.fillRect(x + 20, y + 6, 5, 5);
+    g.fillStyle = '#9aa0a6'; g.fillRect(x - 2, y + 20, 22, 2);
+  }
+  for (const [x, y] of [[70, 32], [186, 32]]) { // voltmeter and ammeter
+    g.fillStyle = '#f3f1ea'; g.beginPath(); g.arc(x, y, 20, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#222'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y + 4); g.lineTo(x + 12, y - 10); g.stroke();
+  }
+  // chart plotter
+  g.fillStyle = '#121416'; g.fillRect(256, 0, 256, 158);
+  const sea = g.createLinearGradient(0, 10, 0, 150); sea.addColorStop(0, '#9fd3f2'); sea.addColorStop(1, '#5aa6dc');
+  g.fillStyle = sea; g.fillRect(268, 10, 232, 138);
+  g.fillStyle = '#f2dc9b'; g.beginPath(); g.moveTo(268, 10); g.lineTo(420, 10); g.bezierCurveTo(390, 40, 360, 30, 340, 62);
+  g.bezierCurveTo(320, 90, 300, 70, 268, 96); g.closePath(); g.fill();
+  g.strokeStyle = '#d81b60'; g.lineWidth = 2; g.beginPath(); g.moveTo(470, 136); g.lineTo(420, 96); g.lineTo(372, 84); g.stroke();
+  g.fillStyle = '#111'; g.beginPath(); g.moveTo(470, 128); g.lineTo(476, 140); g.lineTo(464, 140); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(268, 132, 232, 16);
+  // VHF radio
+  g.fillStyle = '#16181a'; g.fillRect(256, 160, 256, 96);
+  g.fillStyle = '#9ccf6a'; g.fillRect(300, 180, 120, 46);
+  g.fillStyle = '#20301a'; g.font = 'bold 34px monospace'; g.fillText('16', 318, 216);
+  g.fillStyle = '#555'; for (const x of [458, 488]) { g.beginPath(); g.arc(x, 204, 12, 0, Math.PI * 2); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+});
+
+// "Kiltro" as it is lettered on the real stern: hand-drawn capitals, a tall K and smaller even letters,
+// a thin even brush stroke in black. Drawn as strokes, so it needs no font.
+export const nameTex = () => memo('name', () => {
+  const c = canvas(512, 128), g = c.getContext('2d');
+  const h = 78, x0 = (512 - 5.8 * h) / 2, base = 116;
+  const P = (x, y) => [x0 + x * h, base + y * h];
+  g.strokeStyle = '#141414'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 0.115 * h;
+  const line = (...pts) => { g.beginPath(); g.moveTo(...P(...pts[0])); for (const p of pts.slice(1)) g.lineTo(...P(...p)); g.stroke(); };
+  const curve = (a, ctrl, b) => { g.beginPath(); g.moveTo(...P(...a)); g.quadraticCurveTo(...P(...ctrl), ...P(...b)); g.stroke(); };
+  // K: tall stem, a short upper arm and a long leg
+  curve([0.12, -1.36], [0.06, -0.7], [0.1, 0.02]);
+  curve([0.16, -0.56], [0.55, -0.85], [0.86, -1.22]);
+  curve([0.2, -0.66], [0.75, -0.3], [1.38, 0.0]);
+  // I
+  curve([1.78, -0.98], [1.74, -0.5], [1.77, 0.0]);
+  // L
+  curve([2.1, -1.0], [2.05, -0.5], [2.08, -0.02]);
+  curve([2.08, -0.02], [2.4, 0.0], [2.78, -0.08]);
+  // T: a slightly arched bar
+  curve([2.96, -0.92], [3.4, -1.04], [3.92, -0.96]);
+  curve([3.42, -0.98], [3.4, -0.5], [3.44, 0.02]);
+  // R
+  curve([4.16, -0.98], [4.13, -0.5], [4.16, 0.02]);
+  g.beginPath(); g.moveTo(...P(4.16, -0.98)); g.bezierCurveTo(...P(4.9, -1.08), ...P(4.95, -0.5), ...P(4.2, -0.5)); g.stroke();
+  curve([4.36, -0.52], [4.66, -0.28], [4.96, 0.02]);
+  // O
+  g.beginPath(); g.moveTo(...P(5.42, -1.0));
+  g.bezierCurveTo(...P(5.0, -0.98), ...P(5.0, 0.04), ...P(5.42, 0.03));
+  g.bezierCurveTo(...P(5.86, 0.02), ...P(5.88, -1.0), ...P(5.4, -1.0)); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+});

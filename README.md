@@ -28,7 +28,12 @@ what connects to what, not the exact path of each wire. This is not an official 
 
 Plain HTML and JavaScript with [Three.js](https://threejs.org) from a CDN: no build step, no assets to
 download. The hull is generated from mathematical functions of length, height and beam; the sea, sky,
-mountains and villages are procedural too.
+mountains and villages are procedural too. So are the interior textures (oak, the teak-and-holly sole,
+leather, linen, the nav instruments) and the hand-lettered name on the stern: drawn on small canvases at load.
+Each interior part is merged into one mesh per material, so the added detail costs few draw calls on a phone.
+
+Review hooks for screenshots: `?step=7` opens that tour step, `?cam=px,py,pz,tx,ty,tz` places the camera,
+and `?shot` hides the interface.
 
 ```
 index.html        UI, styles, panel, tour box
@@ -37,10 +42,12 @@ js/geom.js        hull shape functions, loft, foils
 js/hull.js        hull, transom garage, deck, keel and rudder
 js/rig.js         mast, boom, rigging, sails, deck gear, bimini
 js/interior.js    cabins, saloon, galley, nav station
+js/textures.js    procedural interior textures and the stern lettering
 js/systems.js     engine, tanks, cable and pipe runs, tender
 js/scene.js       Amalfi coast: sea, sky, terrain, villages
 js/tour.js        the guided tour steps
 js/main.js        camera, layers, cuts, picking, labels
+js/parts.js       part registry, materials, rounded boxes, merging
 research/specs.md the sourced specification notes
 ```
 

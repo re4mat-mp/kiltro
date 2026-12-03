@@ -51,7 +51,7 @@ const PAPER = new THREE.Color(0xf7f9fb);
 const hemi = new THREE.HemisphereLight(0xdcebf7, 0x3d5566, 0.6); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffeed6, 3.0);
 sun.position.copy(env.sunDir).multiplyScalar(40).add(new THREE.Vector3(L / 2, 0, 0)); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 80 });
 sun.target.position.set(L / 2, 0, 0); scene.add(sun, sun.target);
 
@@ -210,8 +210,8 @@ function highlight(p, on) {
     if (!o.isMesh) return;
     for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
       if (!m.emissive) continue;
-      if (on) { m.userData.em = m.emissive.getHex(); m.emissive.setHex(0xffb347); m.emissiveIntensity = 0.32; }
-      else if (m.userData.em != null) { m.emissive.setHex(m.userData.em); m.emissiveIntensity = 1; }
+      if (on) { if (m.userData.em == null) { m.userData.em = m.emissive.getHex(); m.userData.ei = m.emissiveIntensity; } m.emissive.setHex(0xffb347); m.emissiveIntensity = 0.32; }
+      else if (m.userData.em != null) { m.emissive.setHex(m.userData.em); m.emissiveIntensity = m.userData.ei; m.userData.em = null; }
     }
   });
 }
@@ -506,5 +506,12 @@ buildUI();
 applySails();
 frame();
 if (location.hash === '#tour') startTour();
-window.__boat = { PARTS, view, setPlan, select, state, scene, camera: () => camera, layerGroups, applyGarage, toggleGarage, startTour };
+{
+  // Review hooks for screenshots: ?step=7 opens that tour step, ?cam=px,py,pz,tx,ty,tz places the camera.
+  const q = new URLSearchParams(location.search);
+  if (q.has('step')) { startTour(); tourIdx = Math.min(TOUR.length, +q.get('step')) - 1; showStep(); }
+  if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); fly = null; camera.position.set(c[0], c[1], c[2]); controls.target.set(c[3], c[4], c[5]); controls.update(); }
+  if (q.has('shot') && q.has('step')) select(null);
+}
+window.__boat = { PARTS, view, setPlan, select, state, scene, camera: () => camera, layerGroups, applyGarage, toggleGarage, startTour, renderer, ready: performance.now() };
 document.getElementById('loading').remove();
