@@ -283,6 +283,17 @@ export const bandTex = () => memo('band', () => {
 // from the aft edge to the sprayhood, 0 to 1), v across. Seams and stitching are drawn as soft anti-aliased lines
 // (a smooth falloff a couple of pixels wide), never hard steps, so they survive mipmaps and sharp viewing angles.
 // Each half fades to its mean tone at its borders so the mip chain does not bleed one half into the other.
+// The furled genoa: cream sailcloth with a dark UV strip spiralling up it (u = round, v = along; 9 turns, seamless).
+export const furledTex = () => memo('furled', () => {
+  const crease = noise2(71, 24);
+  return paint(128, '#e9e2cf', (u, v) => {
+    const q = (u + 8 * v) % 1, d = Math.min(q, 1 - q), band = d < 0.09 ? 1 : d < 0.12 ? (0.12 - d) / 0.03 : 0;
+    const tone = 0.93 + 0.1 * (crease(u, v * 3) - 0.5) - 0.06 * Math.abs(Math.sin(u * Math.PI * 2 * 3));
+    const k = tone * (1 - 0.3 * band);
+    return [233 * k, 226 * k, 207 * k - band * 14];
+  }, 512);
+});
+
 export const biminiTex = () => memo('bimini', () => {
   const big = noise2(61, 5), fold = noise2(62, 14), fine = noise2(63, 128);
   const soft = (d, w) => { const t = Math.min(1, Math.max(0, 1 - d / w)); return t * t * (3 - 2 * t); }; // 1 on the line, 0 at distance w

@@ -4,7 +4,7 @@ import { S, COLORS } from './specs.js';
 import { L, halfBeam, sheerY, tOf, deckY, loft, line, lerp, smooth } from './geom.js';
 import { part, mat, box, cyl, group, rbox, bake, texMat, shade } from './parts.js';
 import { coachAt, coaming } from './hull.js';
-import { helmTex, teakDeckTex, biminiTex } from './textures.js';
+import { helmTex, teakDeckTex, biminiTex, furledTex } from './textures.js';
 import { winch, clutches, cleat, fender, lifebuoy } from './exterior.js';
 
 const steel = () => mat(COLORS.metal, { metal: 0.9, rough: 0.25, shade: 1 });
@@ -23,31 +23,49 @@ export function rigGeometry() {
 export function buildRig() {
   const R = rigGeometry();
   const out = [];
-  const white = mat(COLORS.mast, { rough: 0.35, metal: 0.2 });
+  // The mast is a warm off-white anodised section (photos 3 and 5), not bright white.
+  const white = mat(0xe4dfd3, { rough: 0.4, metal: 0.25 });
+  const sweep = (len) => len * 0.42;
+  const sparShape = (a, b, r0, r1, m) => { // tapered aerofoil bar: wide fore-aft, thin vertically
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r1, r0, A.distanceTo(B), 8, 1);
+    g.scale(1.7, 1, 0.55);
+    const o = new THREE.Mesh(g, m); o.position.copy(A).add(B).multiplyScalar(0.5);
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); return o;
+  };
 
-  // Mast: keel-stepped, so it goes through the deck down to the bottom of the boat.
+  // Mast: keel-stepped, so it goes through the deck down to the bottom of the boat. Tapers a little towards the top.
   const mastLen = R.top + 0.55;
-  const mg = new THREE.CylinderGeometry(0.15, 0.15, mastLen, 20); mg.scale(1, 1, 0.62);
+  const mg = new THREE.CylinderGeometry(0.1, 0.15, mastLen, 20); mg.scale(1, 1, 0.62);
   const mast = new THREE.Mesh(mg, white); mast.position.set(R.mx, R.top - mastLen / 2, 0);
-  const slot = box(0.02, R.head - R.goose, 0.04, mat(0x333333), R.mx - 0.15, (R.head + R.goose) / 2, 0);
+  const dark = mat(0x2c2d2f, { rough: 0.5 });
+  const slot = box(0.014, R.head - R.goose, 0.03, dark, R.mx - 0.135, (R.head + R.goose) / 2, 0);
   const spreaders = [];
   const sp = [[0.36, 1.45], [0.58, 1.12], [0.79, 0.78]];
   for (const [f, len] of sp) {
     const y = R.dy + f * (R.top - R.dy);
-    for (const s of [-1, 1]) spreaders.push(line([R.mx, y, 0], [R.mx - len * 0.34, y + 0.05, s * len], 0.035, white));
+    for (const s of [-1, 1]) spreaders.push(sparShape([R.mx, y, 0], [R.mx - sweep(len), y + 0.05, s * len], 0.05, 0.026, white));
   }
-  const radar = cyl(0.3, 0.3, 0.24, mat(0xf0f0f0, { rough: 0.4 }), 24); radar.position.set(R.mx + 0.38, R.dy + 6.6, 0);
-  const radarArm = box(0.3, 0.04, 0.12, white, R.mx + 0.2, R.dy + 6.47, 0);
-  const lightTop = cyl(0.05, 0.05, 0.25, mat(0x222222)); lightTop.position.set(R.mx, R.top + 0.13, 0);
-  out.push(part(group(mast, slot, ...spreaders, radar, radarArm, lightTop), { id: 'mastil', name: 'Mástil', layer: 'aparejo', src: 'fábrica',
+  // small fittings: the radar dome on a bracket, halyard exits, the masthead light
+  const fit = [];
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 8), mat(0xf2f1ec, { rough: 0.4 })); dome.scale.set(1, 0.7, 1); dome.position.set(R.mx + 0.3, R.dy + 6.75, 0);
+  const radarArm = box(0.2, 0.025, 0.05, white, R.mx + 0.17, R.dy + 6.6, 0);
+  for (const h of [2.4, 3.2, 4.0]) fit.push(box(0.05, 0.12, 0.05, dark, R.mx + 0.12, R.dy + h, h === 3.2 ? 0.07 : -0.07));
+  fit.push(box(0.06, 0.08, 0.1, dark, R.mx - 0.12, R.dy + 1.6, 0)); // the aft exit of the reefing lines
+  const lightTop = cyl(0.035, 0.035, 0.2, dark); lightTop.position.set(R.mx, R.top + 0.1, 0);
+  out.push(part(bake(group(mast, slot, ...spreaders, dome, radarArm, ...fit, lightTop)), { id: 'mastil', name: 'Mástil', layer: 'aparejo', src: 'fábrica',
     info: 'Mástil Sparcraft de aluminio, apoyado en la quilla (atraviesa la cubierta y llega hasta abajo). Mide 24,2 m sobre el agua, con tres pisos de crucetas inclinadas hacia atrás. La mayor se enrolla adentro del mástil, por la ranura de atrás. A media altura va el domo del radar, como en las fotos.',
     label: [R.mx, R.top - 2, 0] }));
 
-  // Boom with a rigid vang.
-  const boomGeo = new THREE.BoxGeometry(S.E + 0.3, 0.32, 0.2);
-  const boom = new THREE.Mesh(boomGeo, white); boom.position.set(-(S.E + 0.3) / 2, 0, 0);
-  const boomPivot = new THREE.Group(); boomPivot.position.set(R.mx - 0.16, R.goose, 0); boomPivot.add(boom);
-  const vang = line([R.mx - 0.15, R.dy + 0.5, 0], [R.mx - 1.9, R.goose - 0.12, 0], 0.035, steel());
+  // Boom: a rounded aluminium section with a taupe lazy bag on top and a rigid vang down to the mast foot (photo 5).
+  const BL = S.E + 0.3;
+  const bg = new THREE.CylinderGeometry(0.1, 0.1, BL, 16); bg.rotateZ(Math.PI / 2); bg.scale(1, 1.35, 1);
+  const boom = new THREE.Mesh(bg, white); boom.position.set(-BL / 2, 0, 0);
+  const bagG = new THREE.CylinderGeometry(0.19, 0.19, BL * 0.9, 16, 1, true, -Math.PI * 0.62, Math.PI * 1.24); bagG.rotateZ(Math.PI / 2); bagG.rotateX(Math.PI / 2); bagG.scale(1, 0.8, 1);
+  const bag = new THREE.Mesh(bagG, mat(0x978e7d, { rough: 0.95, side: THREE.DoubleSide })); bag.position.set(-BL * 0.5, 0.17, 0);
+  const goose = box(0.14, 0.14, 0.16, dark, 0.02, -0.02, 0);
+  const boomPivot = new THREE.Group(); boomPivot.position.set(R.mx - 0.16, R.goose, 0); boomPivot.add(bake(group(boom, bag, goose)));
+  const vFoot = [R.mx - 0.15, R.dy + 0.5, 0], vTop = [R.mx - 1.9, R.goose - 0.12, 0], vMid = vFoot.map((c, i) => c + (vTop[i] - c) * 0.5);
+  const vang = bake(group(line(vFoot, vMid, 0.05, white), line(vMid, vTop, 0.036, steel())));
   out.push(part(group(boomPivot, vang), { id: 'botavara', name: 'Botavara', layer: 'aparejo', src: 'fábrica',
     info: 'La botavara (6,40 m) sostiene la parte de abajo de la mayor. La escota de la mayor se caza delante de la entrada de la cabina, así el cockpit queda libre.', label: [R.mx - 3.5, R.goose + 0.5, 0], boom: boomPivot }));
 
@@ -63,7 +81,7 @@ export function buildRig() {
     const cp = [R.mx - 0.35, deckY(R.mx, halfBeam(tOf(R.mx))) + 0.05, s * (halfBeam(tOf(R.mx - 0.35)) - 0.28)];
     // caps through the spreader tips, and lowers
     let prev = cp;
-    for (const [f, len] of sp) { const y = R.dy + f * (R.top - R.dy); const tip = [R.mx - len * 0.34, y + 0.05, s * len]; stays.push(line(prev, tip, 0.011, W)); prev = tip; }
+    for (const [f, len] of sp) { const y = R.dy + f * (R.top - R.dy); const tip = [R.mx - sweep(len), y + 0.05, s * len]; stays.push(line(prev, tip, 0.011, W)); prev = tip; }
     stays.push(line(prev, [R.mx, R.top - 0.6, 0], 0.011, W));
     stays.push(line(cp, [R.mx, R.dy + 0.36 * (R.top - R.dy), s * 0.08], 0.01, W));
     stays.push(line([R.mx + 0.9, deckY(R.mx + 0.9, 0) + 0.02, s * (halfBeam(tOf(R.mx + 0.9)) - 0.75)], [R.mx, R.dy + 0.36 * (R.top - R.dy), s * 0.06], 0.009, W));
@@ -115,8 +133,12 @@ export function buildSails() {
     label: [R.mx - 2.5, 9, -1.2] });
   // Furled genoa along the forestay (how the boat sits in the marina).
   const fA = new THREE.Vector3(...genoaTack), fB = new THREE.Vector3(...genoaHead);
-  const fg = new THREE.CylinderGeometry(0.05, 0.13, fA.distanceTo(fB), 10);
-  const furled = new THREE.Mesh(fg, mat(0xe9e2cf, { rough: 0.9 }));
+  // Tapered like the real roll: fat near the drum (the clew wrapped on it), thin at the masthead; a dark UV strip spirals up it.
+  const prof = [], NP = 24;
+  for (let i = 0; i <= NP; i++) { const f = i / NP, y = f * fA.distanceTo(fB); prof.push(new THREE.Vector2(0.04 + 0.09 * Math.pow(1 - f, 1.3) + 0.05 * Math.exp(-(((f - 0.1) / 0.05) ** 2)), y)); }
+  const fg = new THREE.LatheGeometry(prof, 14);
+  fg.translate(0, -fA.distanceTo(fB) / 2, 0);
+  const furled = new THREE.Mesh(fg, texMat(furledTex(), 0xffffff, 1, { rough: 0.9 }));
   furled.position.copy(fA).add(fB).multiplyScalar(0.5);
   furled.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), fB.clone().sub(fA).normalize());
   const furledPart = part(furled, { id: 'velas-enrolladas', name: 'Génova enrollado', layer: 'velas', src: 'fotos',
