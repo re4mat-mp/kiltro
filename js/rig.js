@@ -1,7 +1,7 @@
 // Mast, boom, standing rigging, sails, and the deck gear (wheels, winches, lifelines, bimini, sprayhood).
 import * as THREE from 'three';
 import { S, COLORS } from './specs.js';
-import { L, halfBeam, sheerY, tOf, deckY, loft, line, lerp } from './geom.js';
+import { L, halfBeam, sheerY, tOf, deckY, loft, line, lerp, smooth } from './geom.js';
 import { part, mat, box, cyl, group, rbox, bake, texMat, shade } from './parts.js';
 import { coachAt, coaming } from './hull.js';
 import { helmTex, teakDeckTex, biminiTex } from './textures.js';
@@ -182,7 +182,7 @@ export function buildDeckGear() {
 
   // Clutches by the halyard winches, and the lines running aft from the foot of the mast along the coachroof.
   {
-    const M = { black: mat(0x161718, { rough: 0.5 }) };
+    const M = { black: mat(0x161718, { rough: 0.5 }), cover: mat(0xa9acae, { rough: 0.95, side: THREE.DoubleSide }) };
     const ropes = [mat(0xe9e2cf, { rough: 0.9 }), mat(0x4f78b8, { rough: 0.9 }), mat(0xb5463a, { rough: 0.9 })];
     const g = [];
     for (const s of [-1, 1]) {
@@ -190,17 +190,21 @@ export function buildDeckGear() {
       c.position.set(7.15, y + 0.003, zc); g.push(c);
       // the deck organizer where the lines come up from under the deck, from the foot of the mast
       const zo = s * (1.12 + 2 * 0.035), org = rbox(0.12, 0.05, 0.2, 0.015, M.black, 9.97, coachAt(9.97).roofY(zo) + 0.028, zo); g.push(org);
+      // a short tail of coloured line out of each clutch, then the bundle disappears under a grey cover
+      const XT = 7.78, zCover = (x) => s * lerp(1.0, 1.19, smooth(7.7, 8.9, x)), hwCover = (x) => lerp(0.15, 0.105, smooth(7.7, 8.9, x));
       for (let k = 0; k < 5; k++) {
-        const z = zc + (k - 2) * 0.052, zr = s * (1.12 + k * 0.035);
-        // the path in plan, then a point every few centimetres laid on the roof, so the line never dips into it
-        const plan = [[7.27, z], [7.9, z + (zr - z) * 0.6], [8.6, zr], [9.92, zr]], pts = [];
-        for (let i = 0; i < plan.length - 1; i++) {
-          const [xa, za] = plan[i], [xb, zb] = plan[i + 1], n = Math.max(2, Math.ceil((xb - xa) / 0.08));
-          for (let j = 0; j < n; j++) { const x = lerp(xa, xb, j / n), zz = lerp(za, zb, j / n); pts.push(new THREE.Vector3(x, coachAt(x).roofY(zz) + 0.014, zz)); }
-        }
-        const [xe, ze] = plan[plan.length - 1]; pts.push(new THREE.Vector3(xe, coachAt(xe).roofY(ze) + 0.014, ze));
-        g.push(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), pts.length, 0.006, 4), ropes[k % 3]));
+        const z = zc + (k - 2) * 0.052, pts = [];
+        for (let x = 7.27; x <= XT; x += 0.1) pts.push(new THREE.Vector3(x, coachAt(x).roofY(z) + 0.014, z));
+        g.push(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length, 0.006, 4), ropes[k % 3]));
       }
+      // the cover: a low rounded strip laid on the roof along the same path, up to the organizer
+      const rows = [], nz = 6;
+      for (let x = XT; x < 9.96; x += 0.1) {
+        const xx = Math.min(x, 9.95), zm = zCover(xx), hw = hwCover(xx), row = [];
+        for (let j = 0; j <= nz; j++) { const u = -1 + 2 * j / nz, z = zm + u * hw; row.push(new THREE.Vector3(xx, coachAt(xx).roofY(z) + (j === 0 || j === nz ? 0.003 : 0.004 + 0.02 * Math.sqrt(1 - u * u)), z)); }
+        rows.push(row);
+      }
+      g.push(new THREE.Mesh(loft(rows, { flip: s > 0 }), M.cover));
     }
     out.push(part(bake(group(...g)), { id: 'mordazas', name: 'Mordazas y cabos', layer: 'cubierta', src: 'fotos',
       info: 'Las drizas y los rizos bajan por el mástil, pasan bajo la cubierta y salen por un reenvío para correr por el techo hasta las mordazas negras junto a la entrada: cada mordaza aprieta un cabo para dejar libre el winch. Así todo se maneja desde el cockpit. El orden exacto de los cabos es ilustrativo.' }));

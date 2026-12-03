@@ -71,6 +71,18 @@ export const oakTex = () => memo('oak', () => {
   });
 });
 
+// Weathered cockpit-table teak: pale grey-white, fine grain along u, no plank lines. One tile = 0.6 m.
+export const tableTeakTex = () => memo('tableTeak', () => {
+  const warp = noise2(31, 6), fine = noise2(32, 96), fleck = noise2(33, 160), band = noise2(34, 5);
+  return paint(256, '#d6cdbd', (u, v) => {
+    const g = v + 0.01 * warp(u, v) + 0.002 * fine(u, v);
+    const ring = 0.5 + 0.5 * Math.sin(2 * Math.PI * (9 * g + 0.4 * band(u, v)));
+    const line = Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * 64 * g), 10);
+    const t = 0.18 * ring + 0.26 * line + 0.2 * fleck(u, v) - 0.05;
+    return [mix(244, 206, t), mix(230, 190, t), mix(204, 160, t)];
+  });
+});
+
 // Teak planks with light holly fillets, the planks running fore and aft along u. One tile = 1.2 m, 12 planks.
 export const soleTex = () => memo('sole', () => {
   const warp = noise2(21, 8), fine = noise2(22, 96), tone = rng(23);
@@ -198,11 +210,11 @@ export const teakDeckTex = () => memo('teakDeck', () => {
 // Moulded non-skid: an off-white field of fine raised dots. Light, so the material colour still reads as it is.
 // One tile = 0.3 m.
 export const nonSkidTex = () => memo('nonSkid', () => {
-  const big = noise2(61, 4), peb = noise2(62, 96);
-  return paint(256, '#f6f5f1', (u, v, x, y) => {
-    const dot = ((x % 4) < 2) !== ((y % 4) < 2) ? 1 : 0;
-    const t = 0.25 * big(u, v) + 0.45 * Math.pow(peb(u, v), 3) + 0.25 * dot;
-    return [mix(255, 226, t), mix(255, 225, t), mix(252, 218, t)];
+  const big = noise2(61, 4), peb = noise2(62, 64);
+  return paint(256, '#f2f0ea', (u, v, x, y) => {
+    const dot = ((x % 8) < 4) !== ((y % 8) < 4) ? 1 : 0; // 4 px checker of fine moulded diamonds: 0.005 m cells
+    const t = 0.3 * big(u, v) + 0.5 * Math.pow(peb(u, v), 2) + 0.4 * dot;
+    return [mix(252, 212, t), mix(251, 211, t), mix(247, 203, t)];
   });
 });
 

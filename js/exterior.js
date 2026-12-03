@@ -17,13 +17,13 @@ function roundRect(w, d, r, path = new THREE.Shape()) {
 // A flush deck hatch: aluminium frame with rounded corners, a smoked acrylic lens, two black handles at the aft
 // edge (or two black grab strips across the lens on the big forepeak hatch). w across the boat, d fore and aft.
 export function hatch(w, d, M, { strips = false } = {}) {
-  const rim = 0.035;
+  const rim = 0.026;
   const s = roundRect(d, w, 0.05); s.holes.push(roundRect(d - 2 * rim, w - 2 * rim, 0.03, new THREE.Path()));
-  const fg = new THREE.ExtrudeGeometry(s, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 4 });
+  const fg = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1, curveSegments: 4 });
   fg.rotateX(-Math.PI / 2);
-  const g = group(new THREE.Mesh(fg, M.alu), rbox(d - 2 * rim + 0.01, 0.014, w - 2 * rim + 0.01, 0.006, M.lens, 0, 0.018, 0));
-  if (strips) for (const z of [-w * 0.2, w * 0.2]) g.add(box(d - 0.12, 0.004, 0.05, M.black, 0, 0.027, z));
-  else for (const z of [-w * 0.28, w * 0.28]) g.add(rbox(0.035, 0.022, 0.09, 0.008, M.black, -d / 2 + rim + 0.04, 0.034, z));
+  const g = group(new THREE.Mesh(fg, M.alu), rbox(d - 2 * rim + 0.012, 0.012, w - 2 * rim + 0.012, 0.005, M.lens, 0, 0.012, 0));
+  if (strips) for (const z of [-w * 0.2, w * 0.2]) g.add(box(d - 0.12, 0.004, 0.05, M.black, 0, 0.02, z));
+  else for (const z of [-w * 0.28, w * 0.28]) g.add(rbox(0.035, 0.02, 0.09, 0.008, M.black, -d / 2 + rim + 0.04, 0.022, z));
   return g;
 }
 

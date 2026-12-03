@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { S, COLORS } from './specs.js';
 import { L, halfBeam, keelY, sheerY, hullPoint, hullZAt, tOf, deckY, loft, fan, foil, mergeGeos, smooth, lerp } from './geom.js';
 import { part, mat, box, cyl, group, rbox, bake, texMat, vertexUV, shade } from './parts.js';
-import { nameTex, pocketTex, teakDeckTex, nonSkidTex, bandTex, oakTex, instrumentsTex, ATLAS } from './textures.js';
+import { nameTex, pocketTex, teakDeckTex, nonSkidTex, bandTex, tableTeakTex, instrumentsTex, ATLAS } from './textures.js';
 import { hatch, treadShape } from './exterior.js';
 
 // Hull paint by height: antifouling, boot stripe, white topsides; light grey inside.
@@ -177,9 +177,9 @@ function deckPatch(x0, x1, zA, zB, material, nx = 40, nz = 10) {
 export function buildDeck() {
   const out = [];
   // Laid teak with black caulking, planks fore and aft (photos 3-5); the white is moulded non-skid.
-  const teakM = () => Object.assign(texMat(teakDeckTex(), 0xffffff, 1.0, { rough: 0.82, shade: 1 }), { bumpMap: teakDeckTex(), bumpScale: 0.25 });
+  const teakM = () => Object.assign(texMat(teakDeckTex(), 0xffffff, 1.0, { rough: 0.9, shade: 1 }), { bumpMap: teakDeckTex(), bumpScale: 0.25 });
   const teak = teakM();
-  const white = texMat(nonSkidTex(), COLORS.nonSkid, 0.3, { rough: 0.9, shade: 1 });
+  const white = texMat(nonSkidTex(), COLORS.nonSkid, 0.3, { rough: 1.0, shade: 1 }); white.envMapIntensity = 0.25; // matte moulded non-skid
   const cw = S.cockpitHalfWidth;
   const hb = (x) => halfBeam(tOf(x));
   const inboard = 0.62; // teak strip width on the side decks forward of the cockpit
@@ -256,51 +256,43 @@ export function coaming() {
   return { x0, x1, w, h, z, slope: Math.atan2(y1 - y0, x1 - x0), yAt: (x) => lerp(y0, y1, (x - x0) / (x1 - x0)) };
 }
 
-// The cockpit table (photos 13 and 15): light teak, a centre with two lids and lift rings, the leaves open, cup
-// holders at the corners, a grab rail at each end, and the Raymarine plotter on its white pod facing the wheels.
+// The cockpit table (photos 13 and 15): one long pale weathered-teak top on a solid white moulded base, two flush
+// lids with ring pulls (a small one forward, a big one aft), the leaves along the sides, a stainless grab bar at
+// each end and the Raymarine plotter on its white pod facing the wheels.
 function buildCockpitTable(floorY) {
-  const wood = texMat(oakTex(), 0xf0e4d2, 0.8, { rough: 0.7, shade: 1 }); wood.emissive = new THREE.Color(0x4d4435); wood.envMapIntensity = 0.4; // one uniform pale teak, no darker panels
+  const wood = texMat(tableTeakTex(), 0xffffff, 0.6, { rough: 0.8, shade: 1 }); wood.emissive = new THREE.Color(0x9b8b72); wood.envMapIntensity = 0.3;
   const st = mat(COLORS.metal, { metal: 0.9, rough: 0.28, shade: 1 });
   const white = mat(0xf6f6f4, { rough: 0.3, shade: 1 });
-  const x0 = 3.8, x1 = 5.7, xc = (x0 + x1) / 2, top = floorY + 0.72;
+  const seam = mat(0x7d7262, { rough: 0.9, shade: 1 });
+  const x0 = 3.6, x1 = 5.95, xc = (x0 + x1) / 2, top = floorY + 0.72, hw = 0.45;
   const parts = [
-    rbox(1.5, 0.68, 0.28, 0.04, wood, xc, floorY + 0.34, 0),
-    rbox(x1 - x0, 0.045, 0.4, 0.012, wood, xc, top, 0),
-    rbox(x1 - x0, 0.04, 0.27, 0.012, wood, xc, top - 0.002, -0.34),
-    rbox(x1 - x0, 0.04, 0.27, 0.012, wood, xc, top - 0.002, 0.34),
+    rbox(1.5, top - floorY - 0.05, 0.46, 0.06, white, xc + 0.05, floorY + (top - floorY - 0.05) / 2, 0), // the moulded base
+    rbox(x1 - x0, 0.05, 2 * hw, 0.014, wood, xc, top - 0.025, 0),
   ];
-  // Each half of the table is a hinged leaf with a raised teak border round a recessed panel, and the centre lid
-  // inside its own frame, with a dark fold seam across the middle (photo 13). Flat strips, merged in this part.
-  const seam = mat(0x3a2d20, { rough: 0.9, shade: 1 });
-  const yL = top + 0.018, yC = top + 0.0225, xm = (x0 + x1) / 2, bw = 0.026;
-  const frame = (xa, xb, za, zb, y, h) => { // four raised strips round the rectangle
-    const w = xb - xa, d = zb - za, cx = (xa + xb) / 2, cz = (za + zb) / 2;
-    parts.push(rbox(w, h, bw, 0.004, wood, cx, y + h / 2, za + bw / 2), rbox(w, h, bw, 0.004, wood, cx, y + h / 2, zb - bw / 2),
-      rbox(bw, h, d - 2 * bw, 0.004, wood, xa + bw / 2, y + h / 2, cz), rbox(bw, h, d - 2 * bw, 0.004, wood, xb - bw / 2, y + h / 2, cz));
+  const yT = top + 0.001;
+  // the leaves fold down along both sides: a hinge seam each, and stainless hinges at the ends
+  for (const sg of [-1, 1]) {
+    parts.push(box(x1 - x0 - 0.02, 0.003, 0.006, seam, xc, yT, sg * 0.34));
+    for (const x of [x0 + 0.25, x1 - 0.25]) parts.push(rbox(0.07, 0.006, 0.045, 0.003, st, x, yT + 0.002, sg * 0.34));
+  }
+  // two flush storage lids, each in a thin dark gap, with a stainless ring pull
+  const lid = (xa, xb, za, zb) => {
+    const w = xb - xa, d = zb - za, cx = (xa + xb) / 2, cz = (za + zb) / 2, g = 0.005;
+    parts.push(box(w, 0.003, g, seam, cx, yT, za), box(w, 0.003, g, seam, cx, yT, zb), box(g, 0.003, d, seam, xa, yT, cz), box(g, 0.003, d, seam, xb, yT, cz));
+    const dsc = cyl(0.026, 0.026, 0.004, st, 14); dsc.position.set(cx, yT + 0.001, cz); parts.push(dsc);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.004, 6, 14), st); ring.rotation.x = Math.PI / 2; ring.position.set(cx, yT + 0.004, cz); parts.push(ring);
   };
-  for (const [xa, xb] of [[x0 + 0.02, xm - 0.035], [xm + 0.035, x1 - 0.02]]) {
-    for (const s of [-1, 1]) frame(xa, xb, s > 0 ? 0.215 : -0.465, s > 0 ? 0.465 : -0.215, yL, 0.011); // the leaf's border
-    frame(xa + 0.03, xb - 0.03, -0.17, 0.17, yC, 0.008); // the centre lid's frame
-    const cx = (xa + xb) / 2;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 6, 16), st); ring.rotation.x = Math.PI / 2; ring.position.set(cx, yC + 0.004, 0); parts.push(ring);
-    for (const sg of [-1, 1]) { // small round flush fittings (a stainless disc) at the lid ends
-      const dsc = cyl(0.018, 0.018, 0.004, st, 12); dsc.position.set(cx + sg * (xb - xa) * 0.4, yC + 0.002, 0); parts.push(dsc);
-    }
+  lid(x1 - 0.62, x1 - 0.1, -0.2, 0.2);   // small lid, forward
+  lid(x0 + 0.5, x1 - 0.78, -0.27, 0.27);     // big lid, aft of it
+  // cup holders: stainless rings on the aft corners
+  for (const z of [-0.5, 0.5]) {
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.006, 6, 16), st); r.rotation.x = Math.PI / 2; r.position.set(x0 + 0.45, top - 0.02, z); parts.push(r);
+    parts.push(line3([x0 + 0.45, top - 0.03, z * 0.9], [x0 + 0.45, top - 0.02, z], 0.005, st));
   }
-  parts.push(box(0.012, 0.004, 0.95, seam, xm, yC + 0.002, 0), box(0.006, 0.004, 0.26, seam, xm, yL - 0.002, 0.34), box(0.006, 0.004, 0.26, seam, xm, yL - 0.002, -0.34)); // the fold seam
-  for (const sg of [-1, 1]) parts.push(box(x1 - x0 - 0.02, 0.004, 0.006, seam, xm, yC + 0.001, sg * 0.2)); // the leaf hinge lines
-  // hinges where the leaves meet the centre
-  for (const z of [-0.2, 0.2]) {
-    for (const x of [x0 + 0.35, xc, x1 - 0.35]) parts.push(rbox(0.07, 0.01, 0.045, 0.004, st, x, top + 0.023, z));
-  }
-  for (const x of [x0 + 0.12, x1 - 0.12]) for (const z of [-0.43, 0.43]) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.006, 6, 18), st); r.rotation.x = Math.PI / 2; r.position.set(x, top + 0.09, z); parts.push(r);
-    parts.push(line3([x, top, z * 0.86], [x, top + 0.09, z * 0.92], 0.005, st));
-  }
-  // grab rails: an arch at each end (the aft one over the plotter)
-  const arch = (x, h, w) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-    [x, top, -w], [x, top + h * 0.8, -w * 0.98], [x, top + h, -w * 0.75], [x, top + h, w * 0.75], [x, top + h * 0.8, w * 0.98], [x, top, w]].map(p => new THREE.Vector3(...p))), 30, 0.016, 8), st);
-  parts.push(arch(x1 - 0.04, 0.24, 0.2), arch(x0 + 0.05, 0.4, 0.28));
+  // grab bars: a chunky stainless arch at each end (the aft one over the plotter)
+  const arch = (x, h, w, r) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+    [x, top, -w], [x, top + h * 0.8, -w * 0.98], [x, top + h, -w * 0.75], [x, top + h, w * 0.75], [x, top + h * 0.8, w * 0.98], [x, top, w]].map(p => new THREE.Vector3(...p))), 30, r, 8), st);
+  parts.push(arch(x1 - 0.04, 0.24, 0.22, 0.016), arch(x0 + 0.05, 0.42, 0.32, 0.02));
   // the plotter: a white pod, its screen facing aft to the helm
   const pod = rbox(0.12, 0.3, 0.46, 0.03, white, x0 + 0.12, top + 0.19, 0); pod.rotation.z = -0.12; parts.push(pod);
   const screen = mat(0xffffff, { rough: 0.25, shade: 1 }); screen.map = instrumentsTex();
@@ -309,7 +301,7 @@ function buildCockpitTable(floorY) {
   const sc = new THREE.Mesh(pg, screen); sc.rotation.set(0, -Math.PI / 2, 0); sc.rotateX(-0.12);
   sc.position.set(x0 + 0.05, top + 0.2, 0); parts.push(sc);
   return part(bake(group(...parts)), { id: 'mesa-cockpit', name: 'Mesa del cockpit', layer: 'cubierta', src: 'fotos',
-    info: 'Mesa de teca clara con las alas abiertas, tapas con argollas para guardar cosas, posavasos en las esquinas y una baranda en cada punta. En la punta de popa, mirando a las ruedas, el plotter Raymarine (en las fotos).' });
+    info: 'Mesa larga de teca clara y gastada sobre una base blanca moldeada, con las alas abiertas y dos tapas al ras con argolla para guardar cosas: una chica adelante y una grande atrás. Una baranda de acero en cada punta; en la de popa, mirando a las ruedas, el plotter Raymarine (en las fotos).' });
 }
 const line3 = (a, b, r, m) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), c = cyl(r, r, A.distanceTo(B), m, 6); c.position.copy(A).add(B).multiplyScalar(0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); return c; };
 
@@ -330,7 +322,7 @@ function buildCoachroof() {
     const { wb, wt, top: yTop } = coachAt(x), front = s < 0.8 ? 1 : Math.sqrt(Math.max(0, 1 - ((s - 0.8) / 0.2) ** 2));
     const yb = deckY(x, wb);
     const row = [];
-    const sideFr = [0, 0.22, 0.82, 1];
+    const sideFr = [0, 0.1, 0.9, 1]; // the long dark window band takes nearly the whole side, a white sill and a white lip above
     const sideP = (sg, f) => new THREE.Vector3(x, lerp(yb, yTop - 0.04, f), sg * lerp(wb, wt, f));
     for (const f of sideFr) row.push(sideP(-1, f));
     for (let k = 1; k < 8; k++) { const z = -wt + 2 * wt * k / 8; row.push(new THREE.Vector3(x, yTop + 0.05 * (1 - (z / wt) ** 2), z)); }
@@ -340,20 +332,21 @@ function buildCoachroof() {
   const nc = rows[0].length;
   const geo = loft(rows, { flip: true, matOf: (i, j) => {
     const s = i / NS;
-    const sideGlass = (j === 1 || j === nc - 3) && s > 0.06 && s < 0.86;
+    const sideGlass = (j === 1 || j === nc - 3) && s > 0.03 && s < 0.9;
     const frontGlass = j >= 4 && j <= nc - 6 && s > 0.6 && s < 0.88;
     return sideGlass || frontGlass ? 1 : j >= 4 && j <= nc - 6 ? 2 : 0;
   } });
   vertexUV(geo, 0.3);
   // smooth white sides, non-skid on top (material 2), glass
-  const roof = new THREE.Mesh(geo, [mat(COLORS.coachroof, { rough: 0.35, shade: 1 }), mat(COLORS.glass, { rough: 0.06, metal: 0.4 }),
-    texMat(nonSkidTex(), COLORS.coachroof, 0.3, { rough: 0.85, shade: 1 })]);
+  const roof = new THREE.Mesh(geo, [mat(COLORS.coachroof, { rough: 0.35, shade: 1 }), mat(0x20272d, { rough: 0.08, metal: 0.7 }),
+    texMat(nonSkidTex(), COLORS.coachroof, 0.3, { rough: 1.0, shade: 1 })]);
+  roof.material[2].envMapIntensity = 0.25;
   // aft face with the companionway opening
   const aft = new THREE.Mesh(fan(rows[0], false), mat(COLORS.coachroof, { rough: 0.35, side: THREE.DoubleSide, shade: 1 }));
   const comp = box(0.03, 0.9, 0.82, mat(0x2a2016, { rough: 0.3, opacity: 0.85 }), S.coachroofFrom - 0.02, 1.38, 0);
   // flush deck hatches: aluminium frames, smoked lenses, black handles (photos 3 and 4). Laid on the roof's
   // slope and crown, and on the foredeck's camber.
-  const HM = { alu: mat(0xc3c8cc, { metal: 0.75, rough: 0.3 }), lens: mat(0x2c1f2b, { rough: 0.06, metal: 0.35 }), black: mat(0x1c1c1e, { rough: 0.6 }) };
+  const HM = { alu: mat(0xc3c8cc, { metal: 0.75, rough: 0.3 }), lens: mat(0x131415, { rough: 0.14, metal: 0.1 }), black: mat(0x1c1c1e, { rough: 0.6 }) };
   const hatches = [];
   const place = (h, x, y, z, yAt) => {
     const e = 0.05;
