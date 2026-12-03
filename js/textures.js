@@ -38,15 +38,15 @@ function step() {
   if (job && job.next().done) queue.shift();
   if (queue.length) setTimeout(step, 0); else running = false;
 }
-function paint(size, base, f) {
-  const c = canvas(size), g = c.getContext('2d');
-  g.fillStyle = base; g.fillRect(0, 0, size, size);
-  const tex = toTexture(c), rows = 32;
+function paint(size, base, f, h = size, aniso = 4) {
+  const c = canvas(size, h), g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, size, h);
+  const tex = toTexture(c, { aniso }), rows = 32;
   queue.push((function* () {
     const img = g.createImageData(size, rows), d = img.data;
-    for (let y0 = 0; y0 < size; y0 += rows) {
+    for (let y0 = 0; y0 < h; y0 += rows) {
       for (let y = y0; y < y0 + rows; y++) for (let x = 0; x < size; x++) {
-        const [r, gg, b] = f(x / size, y / size, x, y), k = ((y - y0) * size + x) * 4;
+        const [r, gg, b] = f(x / size, y / h, x, y), k = ((y - y0) * size + x) * 4;
         d[k] = r; d[k + 1] = gg; d[k + 2] = b; d[k + 3] = 255;
       }
       g.putImageData(img, 0, y0);
@@ -182,16 +182,16 @@ export const nameTex = () => memo('name', () => {
 export const teakDeckTex = () => memo('teakDeck', () => {
   const warp = noise2(51, 8), fine = noise2(52, 128), streak = noise2(53, 16), tone = rng(54);
   const N = 18, plank = Array.from({ length: N }, () => [tone() * 0.4, tone(), tone()]);
-  return paint(512, '#a8937a', (u, v, x, y) => {
+  return paint(512, '#c2ae8e', (u, v, x, y) => {
     const pw = 512 / N, p = Math.floor(y / pw), inP = y - p * pw;
-    if (inP < 2.6) return [34, 30, 27]; // black caulking between planks
+    if (inP < 1.7) return [46, 41, 36]; // thin black caulking between planks
     const [shade, ph, joint] = plank[p];
     const ju = (u + joint) % 1;
-    if (ju < 0.006) return [34, 30, 27]; // butt joint, one per plank per tile
+    if (ju < 0.004) return [46, 41, 36]; // butt joint, one per plank per tile
     const g = v * N + ph * 5 + 0.3 * warp(u, v);
     const line = Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * (7 * g + 2 * streak(u, v))), 8);
     const t = shade + 0.22 * line + 0.22 * fine(u, v) + (inP < 4.2 ? 0.12 : 0) - 0.05;
-    return [mix(190, 132, t), mix(172, 114, t), mix(146, 90, t)];
+    return [mix(222, 168, t), mix(204, 148, t), mix(172, 118, t)]; // pale weathered silver-honey
   });
 });
 
@@ -237,13 +237,82 @@ export const helmTex = () => memo('helm', () => {
   return t;
 });
 
+// Baked shadow for a transom step pocket: the back wall is dark under the top lip and in the corners, lighter low down.
+export const pocketTex = () => memo('pocket', () => {
+  const c = canvas(64, 32), g = c.getContext('2d');
+  g.fillStyle = '#e4e6e7'; g.fillRect(0, 0, 64, 32); // same white as the transom
+  const v = g.createLinearGradient(0, 0, 0, 32); v.addColorStop(0, 'rgba(60,70,80,0.30)'); v.addColorStop(0.45, 'rgba(60,70,80,0.08)'); v.addColorStop(1, 'rgba(60,70,80,0)');
+  g.fillStyle = v; g.fillRect(0, 0, 64, 32);
+  g.fillStyle = 'rgba(60,70,80,0.22)'; g.fillRect(0, 0, 64, 1.5); g.fillRect(0, 0, 1.5, 32); g.fillRect(62.5, 0, 1.5, 32); // soft rim of the recess
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+});
+
 // The polished band across the transom with the builder's name stamped in the middle.
 export const bandTex = () => memo('band', () => {
   const c = canvas(2048, 32), g = c.getContext('2d');
   const s = g.createLinearGradient(0, 0, 0, 32); s.addColorStop(0, '#f4f6f8'); s.addColorStop(0.5, '#9aa3ab'); s.addColorStop(1, '#dfe3e7');
   g.fillStyle = s; g.fillRect(0, 0, 2048, 32);
-  g.fillStyle = '#5c646b'; g.font = '22px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('J E A N N E A U   Y A C H T S', 1024, 17);
+  g.fillStyle = '#4a5157'; g.fillRect(0, 0, 2048, 2); g.fillRect(0, 30, 2048, 2); // dark edges of the strip
+  g.fillStyle = '#c9ced3'; g.fillRect(780, 4, 488, 24); g.strokeStyle = '#6b737a'; g.lineWidth = 1; g.strokeRect(780.5, 4.5, 487, 23); // inset name plate
+  g.fillStyle = '#3d444a'; g.font = '15px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('J E A N N E A U   Y A C H T', 1024, 17);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+});
+
+// Taupe canvas for the bimini and the sprayhood: a matte dark mocha-taupe, soft and taut, no visible weave. The
+// left half of the texture (u < 0.5) is the outside, the right half the underside (the same plus a zip panel);
+// the material picks the half by which face you see. Inside each half u runs fore and aft (the 4 m of canvas
+// from the aft edge to the sprayhood, 0 to 1), v across. Seams and stitching are drawn as soft anti-aliased lines
+// (a smooth falloff a couple of pixels wide), never hard steps, so they survive mipmaps and sharp viewing angles.
+// Each half fades to its mean tone at its borders so the mip chain does not bleed one half into the other.
+export const biminiTex = () => memo('bimini', () => {
+  const big = noise2(61, 5), fold = noise2(62, 14), fine = noise2(63, 128);
+  const soft = (d, w) => { const t = Math.min(1, Math.max(0, 1 - d / w)); return t * t * (3 - 2 * t); }; // 1 on the line, 0 at distance w
+  const bows = [0.0425, 0.4925, 0.9675], panelSeams = [0.27, 0.74];
+  return paint(512, '#58514a', (U, v, x, y) => {
+    const under = U >= 0.5, u = (U * 2) % 1;
+    const tone = 0.5 + 0.55 * (big(u, v) - 0.5) + (under ? 0.3 : 0.08) * (fold(u, v) - 0.5) + 0.07 * (fine(u, v) - 0.5);
+    let dark = 0, light = 0;
+    if (under) {
+      for (const su of panelSeams) { const d = Math.abs(u - su) * 256; dark = Math.max(dark, soft(d, 1.6)); light = Math.max(light, soft(Math.abs(d - 3.2), 2) * 0.4); }
+      for (const bu of bows) { const d = Math.abs(u - bu) * 256; light = Math.max(light, soft(d, 7) * 0.5); dark = Math.max(dark, soft(Math.abs(d - 7), 1.3) * 0.6); }
+    } else { // the sunlit top is one taut sheet of canvas: a single faint seam down the middle, nothing else
+      dark = soft(Math.abs(u - 0.5) * 256, 1.2) * 0.22;
+    }
+    if (under) { // the zip panel: a rectangle on the aft part, outlined with a soft stitched line, a zip down its middle
+      const zu0 = 0.1, zu1 = 0.3, zv0 = 0.3, zv1 = 0.7, inU = u > zu0 - 0.01 && u < zu1 + 0.01, inV = v > zv0 - 0.01 && v < zv1 + 0.01;
+      const eu = Math.min(Math.abs(u - zu0), Math.abs(u - zu1)) * 256, ev = Math.min(Math.abs(v - zv0), Math.abs(v - zv1)) * 256;
+      if (inU && inV) dark = Math.max(dark, soft(Math.min(eu, ev), 1.3) * 0.55, soft(Math.abs(v - 0.5) * 256, 1.5) * 0.7);
+    }
+    const edge = Math.min(1, Math.min(u, 1 - u) / 0.05); // fade to the mean tone at the half's borders
+    const t = 0.5 + (tone - 0.5) * edge;
+    const k = (1 - dark * 0.55 + light * 0.14) * (under ? 1 : 1.85) + (under ? 0 : (dark * 0.38 - light * 0.1)); // the sunlit top is a lighter taupe with only faint seams
+    const r = mix(128, 90, t) * k, g = mix(119, 83, t) * k, b = mix(106, 74, t) * k;
+    // the two small clear skylight panels on the aft half, in a taupe frame: pale and lit, as they are in the photos
+    const wu = (u - 0.34) / 0.12, wv0 = (v - 0.21) / 0.13, wv1 = (v - 0.66) / 0.13, wv = wu >= 0 && wu <= 1 ? (wv0 >= 0 && wv0 <= 1 ? wv0 : wv1 >= 0 && wv1 <= 1 ? wv1 : -1) : -1;
+    if (wv >= 0) {
+      const e = Math.min(wu, 1 - wu, wv, 1 - wv), glow = 0.9 + 0.1 * Math.sin(wv * 6 + wu * 3);
+      if (e < 0.07) return [r * 0.8, g * 0.8, b * 0.8];
+      return under ? [212 * glow, 216 * glow, 210 * glow] : [200 * glow, 206 * glow, 208 * glow];
+    }
+    return [r, g, b];
+  }, 256, 8);
+});
+
+// A neutral grey "studio" for stainless and chrome to reflect (an equirect, so three prefilters it itself): a light
+// overhead, a mid-grey horizon, a dark underside and a few vertical streaks, so metal reads silver with dark and
+// bright bands like the real fittings, never the blue of the sky dome.
+export const metalEnvTex = () => memo('metalEnv', () => {
+  const W = 128, H = 64, c = canvas(W, H), g = c.getContext('2d'), r = rng(7);
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#f2f2f0'); sky.addColorStop(0.42, '#d9d9d6'); sky.addColorStop(0.5, '#9c9c99'); sky.addColorStop(0.62, '#7a7977'); sky.addColorStop(1, '#6a6967');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 22; i++) { // vertical streaks: window frames, masts, bright patches
+    const x = r() * W, w = 2 + r() * 7, y0 = r() * H * 0.45, y1 = H * (0.45 + r() * 0.4), l = r() < 0.5 ? 250 : 40;
+    g.fillStyle = `rgba(${l},${l},${l - 2},${0.25 + r() * 0.35})`; g.fillRect(x, y0, w, y1 - y0);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping;
   return t;
 });

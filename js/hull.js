@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { S, COLORS } from './specs.js';
 import { L, halfBeam, keelY, sheerY, hullPoint, hullZAt, tOf, deckY, loft, fan, foil, mergeGeos, smooth, lerp } from './geom.js';
-import { part, mat, box, cyl, group, rbox, bake, texMat, vertexUV } from './parts.js';
-import { nameTex, teakDeckTex, nonSkidTex, bandTex, oakTex, instrumentsTex, ATLAS } from './textures.js';
-import { hatch, treadShape } from './exterior.js';
+import { part, mat, box, cyl, group, rbox, bake, texMat, vertexUV, shade } from './parts.js';
+import { nameTex, pocketTex, teakDeckTex, nonSkidTex, bandTex, oakTex, instrumentsTex, ATLAS } from './textures.js';
+import { hatch } from './exterior.js';
 
 // Hull paint by height: antifouling, boot stripe, white topsides; light grey inside.
 function hullMaterial() {
@@ -97,7 +97,7 @@ export function buildHull() {
   return out;
 }
 
-export function garageDims() { return { hw: 1.12, y0: 0.34, y1: 1.12, depth: 1.95 }; }
+export function garageDims() { return { hw: 1.4, y0: 0.3, y1: 1.12, depth: 1.95 }; }
 
 // "Kiltro" in the real boat's hand lettering (textures.js), to starboard of the steps on the garage door.
 function namePlate() {
@@ -108,28 +108,49 @@ function namePlate() {
 }
 
 // ---- Garage door (folds down into a swim platform) and its steps ----
+// The door is a thick slab with three rectangular pockets cut into it (photo 2): vertical side walls, a flat teak
+// tread at the bottom, a dark baked-shadow back. The fixed teak platform is built in low at the waterline.
 export function buildGarageDoor() {
   const G = garageDims();
-  const h = G.y1 - G.y0;
+  const h = G.y1 - G.y0, T = 0.16, face = -0.07; // slab spans x = face .. face + T (into the garage)
   const door = new THREE.Group();
-  const panel = box(0.07, h, 2 * G.hw, mat(COLORS.hull, { rough: 0.3 }), -0.035, h / 2, 0);
-  door.add(panel);
-  const teak = mat(0xffffff, { rough: 0.8 }); teak.map = teakDeckTex();
-  // three bowed teak treads standing out of the door, the planks along their length (photo of the stern)
-  const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0));
+  const teak = mat(0xffffff, { rough: 0.8 }); teak.map = teakDeckTex(); teak.userData.tile = 1.0;
+  const hullM = mat(COLORS.hull, { rough: 0.3 });
+  const pw = 0.95, ph = 0.2, pitch = 0.245, top0 = h - 0.06, depth = 0.035; // shallow recesses, a few cm deep
+  // slab outline with the three pockets as holes; shape x -> boat z, shape y -> up, extrusion -> aft to fore
+  const sh = new THREE.Shape([new THREE.Vector2(-G.hw, 0), new THREE.Vector2(G.hw, 0), new THREE.Vector2(G.hw, h), new THREE.Vector2(-G.hw, h)]);
+  const rects = [];
   for (let k = 0; k < 3; k++) {
-    const tg = new THREE.ExtrudeGeometry(treadShape(1.05, 0.13), { depth: 0.03, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.008, bevelSegments: 1, curveSegments: 10 });
-    tg.applyMatrix4(basis);
-    const t = new THREE.Mesh(tg, teak); t.position.set(-0.066, 0.16 + k * 0.25, 0); door.add(t);
+    const yt = top0 - k * pitch, yb = yt - ph;
+    const p = new THREE.Path(); p.moveTo(-pw / 2, yb); p.lineTo(-pw / 2, yt); p.lineTo(pw / 2, yt); p.lineTo(pw / 2, yb); p.lineTo(-pw / 2, yb);
+    sh.holes.push(p); rects.push([yb, yt]);
   }
-  const name = namePlate(); name.position.set(-0.072, 0.53, 0.84); door.add(name);
+  const sg = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false });
+  sg.rotateY(-Math.PI / 2); sg.translate(face + T, 0, 0); // the extrusion runs from x=0 to x=-T: now face..face+T
+  door.add(new THREE.Mesh(sg, hullM));
+  // recess backs (white like the transom, a soft baked shadow under the lip) and the treads: teak tops that stick out
+  // of the recess, each with a rounded white nosing that catches the light
+  const back = new THREE.MeshStandardMaterial({ map: pocketTex(), roughness: 0.4 });
+  for (const [yb, yt] of rects) {
+    const bp = new THREE.Mesh(new THREE.PlaneGeometry(pw, yt - yb), back); bp.rotation.y = -Math.PI / 2;
+    bp.position.set(face + depth, (yb + yt) / 2, 0); door.add(bp);
+    const tx0 = face - 0.085, tx1 = face + depth; // tread spans aft of the face to the recess back
+    door.add(box(tx1 - tx0, 0.022, pw + 0.02, teak, (tx0 + tx1) / 2, yb + 0.011, 0));
+    const nose = rbox(0.03, 0.05, pw + 0.02, 0.014, hullM, tx0 - 0.0, yb - 0.005, 0); door.add(nose);
+  }
+  // the inner face is teak too: lowered, the door is a teak platform
+  door.add(box(0.02, h - 0.04, 2 * G.hw - 0.04, teak, face + T + 0.01, h / 2, 0));
+  const name = namePlate(); name.position.set(-0.072, 0.55, 0.98); door.add(name);
+  const baked = bake(door); door.clear(); baked.children.slice().forEach(c => door.add(c));
   const pivot = new THREE.Group(); pivot.position.set(0, G.y0, 0); pivot.add(door);
   pivot.userData.open = 0;
   pivot.userData.setOpen = (f) => { pivot.userData.open = f; door.rotation.z = f * Math.PI / 2; };
-  // fixed teak strip at the very bottom of the transom
-  const step = box(0.35, 0.04, 2 * G.hw + 0.2, teak, -0.12, G.y0 - 0.02, 0); vertexUV(step.geometry, 1.0);
-  return part(group(pivot, step), { id: 'porton', name: 'Portón de popa / plataforma de baño', layer: 'cubierta', src: 'fotos',
-    info: 'El espejo de popa baja con un motor eléctrico: queda como plataforma de baño y abre el garaje donde va el bote auxiliar. En las fotos de Kiltro se ven sus tres escalones de teca. Prueba el botón "Abrir garaje".',
+  // fixed platform: a white hull-coloured block tucked up against the foot of the transom, down to the waterline, with
+  // only a thin teak top, so it reads as part of the hull (no gap, no floating edge)
+  const skirt = box(0.5, G.y0 - 0.025, 2 * G.hw + 0.08, hullM, -0.17, (G.y0 - 0.025) / 2, 0);
+  const step = box(0.46, 0.03, 2 * G.hw + 0.06, teak, -0.2, G.y0 - 0.015, 0); vertexUV(step.geometry, 1.0);
+  return part(group(pivot, skirt, step), { id: 'porton', name: 'Portón de popa / plataforma de baño', layer: 'cubierta', src: 'fotos',
+    info: 'El espejo de popa baja con un motor eléctrico: queda como plataforma de baño y abre el garaje donde va el bote auxiliar. En las fotos de Kiltro se ven sus tres escalones de teca, metidos en el espejo. Prueba el botón "Abrir garaje".',
     label: [-0.4, 0.9, 0], door: pivot });
 }
 
@@ -148,9 +169,9 @@ function deckPatch(x0, x1, zA, zB, material, nx = 40, nz = 10) {
 export function buildDeck() {
   const out = [];
   // Laid teak with black caulking, planks fore and aft (photos 3-5); the white is moulded non-skid.
-  const teakM = () => Object.assign(texMat(teakDeckTex(), 0xffffff, 1.0, { rough: 0.82 }), { bumpMap: teakDeckTex(), bumpScale: 0.6 });
+  const teakM = () => Object.assign(texMat(teakDeckTex(), 0xffffff, 1.0, { rough: 0.82, shade: 1 }), { bumpMap: teakDeckTex(), bumpScale: 0.25 });
   const teak = teakM();
-  const white = texMat(nonSkidTex(), COLORS.nonSkid, 0.3, { rough: 0.9 });
+  const white = texMat(nonSkidTex(), COLORS.nonSkid, 0.3, { rough: 0.9, shade: 1 });
   const cw = S.cockpitHalfWidth;
   const hb = (x) => halfBeam(tOf(x));
   const inboard = 0.62; // teak strip width on the side decks forward of the cockpit
@@ -182,17 +203,17 @@ export function buildDeck() {
   const floorY = 0.88;
   const yTop = (x, z) => deckY(x, z);
   const nx = 16;
-  const gel = mat(0xf4f4f2, { rough: 0.4, side: THREE.DoubleSide });
+  const gel = mat(0xf4f4f2, { rough: 0.4, side: THREE.DoubleSide, shade: 1 }); gel.emissive = new THREE.Color(0x3a3833); gel.envMapIntensity = 0.45; // warm, not sky-blue, in the shade
   const sideWall = (sgn) => {
     const rows = [];
     for (let i = 0; i <= nx; i++) { const x = lerp(S.cockpitFrom, S.cockpitTo, i / nx); rows.push([new THREE.Vector3(x, floorY, sgn * cw), new THREE.Vector3(x, yTop(x, cw), sgn * cw)]); }
     return new THREE.Mesh(loft(rows, { flip: sgn > 0 }), gel);
   };
-  const floorTeak = teakM();
+  const floorTeak = teakM(); floorTeak.emissive = new THREE.Color(0x5e4730); floorTeak.envMapIntensity = 0.4; // warm bounce in the bimini's shade
   const floor = box(S.cockpitTo - S.cockpitFrom, 0.04, 2 * cw, floorTeak, (S.cockpitFrom + S.cockpitTo) / 2, floorY - 0.02, 0);
   const aftWall = box(0.04, yTop(S.cockpitFrom, 0) - floorY, 2 * cw, gel, S.cockpitFrom, (floorY + yTop(S.cockpitFrom, 0)) / 2, 0);
-  const cushion = mat(0x9c8f7a, { rough: 0.95 });
-  const benchW = mat(0xf2f2ef, { rough: 0.45 });
+  const cushion = mat(0x766e61, { rough: 0.95, shade: 1 }); cushion.emissive = new THREE.Color(0x5a5245); cushion.envMapIntensity = 0.25; // warm taupe even in the shade (the sky light alone turns it blue)
+  const benchW = mat(0xf2f2ef, { rough: 0.45, shade: 1 }); benchW.emissive = new THREE.Color(0x34322e); benchW.envMapIntensity = 0.5;
   const benches = [];
   const CO = coaming();
   for (const s of [-1, 1]) {
@@ -202,11 +223,12 @@ export function buildDeck() {
     benches.push(rbox(2.6, 0.42, 0.55, 0.03, benchW, 4.85, floorY + 0.21, s * (cw - 0.28)));
     benches.push(rbox(0.7, 0.42, 0.9, 0.03, benchW, 5.85, floorY + 0.21, s * (cw - 0.45)));
     // seat cushions in segments, the forward corner one wrapping round the L
-    for (const x of [4.06, 5.0]) benches.push(rbox(0.92, 0.075, 0.5, 0.03, cushion, x, floorY + 0.458, s * (cw - 0.3), 2));
-    benches.push(rbox(0.72, 0.075, 0.88, 0.03, cushion, 5.86, floorY + 0.458, s * (cw - 0.46), 2));
+    // 10 cm thick, rounded all round, touching so they read as one continuous U round the table
+    for (const x of [4.06, 5.02]) benches.push(rbox(0.96, 0.1, 0.5, 0.045, cushion, x, floorY + 0.47, s * (cw - 0.3), 3));
+    benches.push(rbox(0.66, 0.1, 0.88, 0.045, cushion, 5.82, floorY + 0.47, s * (cw - 0.46), 3));
     // backrests leaning on the coaming and on the aft face of the coachroof
-    for (const x of [4.06, 5.0]) { const b = rbox(0.92, 0.3, 0.07, 0.025, cushion, x, floorY + 0.65, s * (CO.z - CO.w / 2 - 0.05), 2); b.rotation.x = s * 0.2; benches.push(b); }
-    const fb = rbox(0.07, 0.3, 0.8, 0.025, cushion, S.cockpitTo - 0.1, floorY + 0.66, s * (cw - 0.46), 2); fb.rotation.z = -0.2; benches.push(fb);
+    for (const x of [4.06, 5.02]) { const b = rbox(0.96, 0.32, 0.1, 0.045, cushion, x, floorY + 0.66, s * (CO.z - CO.w / 2 - 0.065), 3); b.rotation.x = s * 0.2; benches.push(b); }
+    const fb = rbox(0.1, 0.32, 0.8, 0.045, cushion, S.cockpitTo - 0.12, floorY + 0.67, s * (cw - 0.46), 3); fb.rotation.z = -0.2; benches.push(fb);
     // small windows of the aft cabins in the cockpit sides (photo), in a grey surround
     benches.push(rbox(0.36, 0.22, 0.012, 0.03, mat(0x8a8f94, { rough: 0.4 }), 3.9, floorY + 0.25, s * (cw - 0.552)));
     benches.push(box(0.02, 0.17, 0.31, mat(COLORS.glass, { rough: 0.1 }), 3.9, floorY + 0.25, s * (cw - 0.565)).rotateY(Math.PI / 2));
@@ -229,10 +251,9 @@ export function coaming() {
 // The cockpit table (photos 13 and 15): light teak, a centre with two lids and lift rings, the leaves open, cup
 // holders at the corners, a grab rail at each end, and the Raymarine plotter on its white pod facing the wheels.
 function buildCockpitTable(floorY) {
-  const wood = texMat(oakTex(), 0xe9dccb, 0.8, { rough: 0.7 });
-  const inlay = texMat(oakTex(), 0xcdb9a0, 0.8, { rough: 0.7 });
-  const st = mat(COLORS.metal, { metal: 0.9, rough: 0.22 });
-  const white = mat(0xf6f6f4, { rough: 0.3 });
+  const wood = texMat(oakTex(), 0xf0e4d2, 0.8, { rough: 0.7, shade: 1 }); wood.emissive = new THREE.Color(0x4d4435); wood.envMapIntensity = 0.4; // one uniform pale teak, no darker panels
+  const st = mat(COLORS.metal, { metal: 0.9, rough: 0.28, shade: 1 });
+  const white = mat(0xf6f6f4, { rough: 0.3, shade: 1 });
   const x0 = 3.8, x1 = 5.7, xc = (x0 + x1) / 2, top = floorY + 0.72;
   const parts = [
     rbox(1.5, 0.68, 0.28, 0.04, wood, xc, floorY + 0.34, 0),
@@ -240,9 +261,29 @@ function buildCockpitTable(floorY) {
     rbox(x1 - x0, 0.04, 0.27, 0.012, wood, xc, top - 0.002, -0.34),
     rbox(x1 - x0, 0.04, 0.27, 0.012, wood, xc, top - 0.002, 0.34),
   ];
-  for (const x of [4.3, 5.2]) {
-    parts.push(rbox(0.78, 0.006, 0.32, 0.01, inlay, x, top + 0.024, 0));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 6, 16), st); ring.rotation.x = Math.PI / 2; ring.position.set(x + 0.36, top + 0.03, 0); parts.push(ring);
+  // Each half of the table is a hinged leaf with a raised teak border round a recessed panel, and the centre lid
+  // inside its own frame, with a dark fold seam across the middle (photo 13). Flat strips, merged in this part.
+  const seam = mat(0x3a2d20, { rough: 0.9, shade: 1 });
+  const yL = top + 0.018, yC = top + 0.0225, xm = (x0 + x1) / 2, bw = 0.026;
+  const frame = (xa, xb, za, zb, y, h) => { // four raised strips round the rectangle
+    const w = xb - xa, d = zb - za, cx = (xa + xb) / 2, cz = (za + zb) / 2;
+    parts.push(rbox(w, h, bw, 0.004, wood, cx, y + h / 2, za + bw / 2), rbox(w, h, bw, 0.004, wood, cx, y + h / 2, zb - bw / 2),
+      rbox(bw, h, d - 2 * bw, 0.004, wood, xa + bw / 2, y + h / 2, cz), rbox(bw, h, d - 2 * bw, 0.004, wood, xb - bw / 2, y + h / 2, cz));
+  };
+  for (const [xa, xb] of [[x0 + 0.02, xm - 0.035], [xm + 0.035, x1 - 0.02]]) {
+    for (const s of [-1, 1]) frame(xa, xb, s > 0 ? 0.215 : -0.465, s > 0 ? 0.465 : -0.215, yL, 0.011); // the leaf's border
+    frame(xa + 0.03, xb - 0.03, -0.17, 0.17, yC, 0.008); // the centre lid's frame
+    const cx = (xa + xb) / 2;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 6, 16), st); ring.rotation.x = Math.PI / 2; ring.position.set(cx, yC + 0.004, 0); parts.push(ring);
+    for (const sg of [-1, 1]) { // small round flush fittings (a stainless disc) at the lid ends
+      const dsc = cyl(0.018, 0.018, 0.004, st, 12); dsc.position.set(cx + sg * (xb - xa) * 0.4, yC + 0.002, 0); parts.push(dsc);
+    }
+  }
+  parts.push(box(0.012, 0.004, 0.95, seam, xm, yC + 0.002, 0), box(0.006, 0.004, 0.26, seam, xm, yL - 0.002, 0.34), box(0.006, 0.004, 0.26, seam, xm, yL - 0.002, -0.34)); // the fold seam
+  for (const sg of [-1, 1]) parts.push(box(x1 - x0 - 0.02, 0.004, 0.006, seam, xm, yC + 0.001, sg * 0.2)); // the leaf hinge lines
+  // hinges where the leaves meet the centre
+  for (const z of [-0.2, 0.2]) {
+    for (const x of [x0 + 0.35, xc, x1 - 0.35]) parts.push(rbox(0.07, 0.01, 0.045, 0.004, st, x, top + 0.023, z));
   }
   for (const x of [x0 + 0.12, x1 - 0.12]) for (const z of [-0.43, 0.43]) {
     const r = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.006, 6, 18), st); r.rotation.x = Math.PI / 2; r.position.set(x, top + 0.09, z); parts.push(r);
@@ -254,7 +295,7 @@ function buildCockpitTable(floorY) {
   parts.push(arch(x1 - 0.04, 0.24, 0.2), arch(x0 + 0.05, 0.4, 0.28));
   // the plotter: a white pod, its screen facing aft to the helm
   const pod = rbox(0.12, 0.3, 0.46, 0.03, white, x0 + 0.12, top + 0.19, 0); pod.rotation.z = -0.12; parts.push(pod);
-  const screen = mat(0xffffff, { rough: 0.25 }); screen.map = instrumentsTex();
+  const screen = mat(0xffffff, { rough: 0.25, shade: 1 }); screen.map = instrumentsTex();
   const [u0, v0, u1, v1] = ATLAS.plotter, pg = new THREE.PlaneGeometry(0.38, 0.22), uv = pg.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) ? u1 : u0, uv.getY(i) ? 1 - v0 : 1 - v1);
   const sc = new THREE.Mesh(pg, screen); sc.rotation.set(0, -Math.PI / 2, 0); sc.rotateX(-0.12);
@@ -297,10 +338,10 @@ function buildCoachroof() {
   } });
   vertexUV(geo, 0.3);
   // smooth white sides, non-skid on top (material 2), glass
-  const roof = new THREE.Mesh(geo, [mat(COLORS.coachroof, { rough: 0.35 }), mat(COLORS.glass, { rough: 0.06, metal: 0.4 }),
-    texMat(nonSkidTex(), COLORS.coachroof, 0.3, { rough: 0.85 })]);
+  const roof = new THREE.Mesh(geo, [mat(COLORS.coachroof, { rough: 0.35, shade: 1 }), mat(COLORS.glass, { rough: 0.06, metal: 0.4 }),
+    texMat(nonSkidTex(), COLORS.coachroof, 0.3, { rough: 0.85, shade: 1 })]);
   // aft face with the companionway opening
-  const aft = new THREE.Mesh(fan(rows[0], false), mat(COLORS.coachroof, { rough: 0.35, side: THREE.DoubleSide }));
+  const aft = new THREE.Mesh(fan(rows[0], false), mat(COLORS.coachroof, { rough: 0.35, side: THREE.DoubleSide, shade: 1 }));
   const comp = box(0.03, 0.9, 0.82, mat(0x2a2016, { rough: 0.3, opacity: 0.85 }), S.coachroofFrom - 0.02, 1.38, 0);
   // flush deck hatches: aluminium frames, smoked lenses, black handles (photos 3 and 4). Laid on the roof's
   // slope and crown, and on the foredeck's camber.

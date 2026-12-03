@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { S, COLORS } from './specs.js';
 import { L, halfBeam, sheerY, tOf, deckY, loft, line, lerp } from './geom.js';
-import { part, mat, box, cyl, group, rbox, bake, texMat } from './parts.js';
+import { part, mat, box, cyl, group, rbox, bake, texMat, shade } from './parts.js';
 import { coachAt, coaming } from './hull.js';
-import { helmTex, teakDeckTex } from './textures.js';
+import { helmTex, teakDeckTex, biminiTex } from './textures.js';
 import { winch, clutches, cleat, fender, lifebuoy } from './exterior.js';
 
-const steel = () => mat(COLORS.metal, { metal: 0.9, rough: 0.25 });
+const steel = () => mat(COLORS.metal, { metal: 0.9, rough: 0.25, shade: 1 });
 const wire = () => mat(0x9aa0a6, { metal: 0.8, rough: 0.35 });
 
 export function rigGeometry() {
@@ -138,8 +138,8 @@ export function buildDeckGear() {
   // Twin wheels, each behind a white console: two Raymarine displays, switch panels, the autopilot and the
   // compass on its sloping face (photo 15), the engine control on the starboard one.
   {
-    const st = steel(), white = mat(0xf4f4f2, { rough: 0.35 }), leather = mat(0x6f6a62, { rough: 0.7 }), black = mat(0x1c1d1f, { rough: 0.5 });
-    const face = mat(0xffffff, { rough: 0.3 }); face.map = helmTex();
+    const st = steel(), white = mat(0xf4f4f2, { rough: 0.35, shade: 1 }), leather = mat(0x6f6a62, { rough: 0.7, shade: 1 }), black = mat(0x1c1d1f, { rough: 0.5, shade: 1 });
+    const face = mat(0xffffff, { rough: 0.3, shade: 1 }); face.map = helmTex();
     const fg = new THREE.PlaneGeometry(0.56, 0.31);
     fg.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
     const helm = [];
@@ -169,7 +169,7 @@ export function buildDeckGear() {
   // Winches: chrome self-tailers, the primaries on the coamings and the halyard winches on the aft corners of
   // the coachroof, under the sprayhood (photos 14 and 15).
   {
-    const M = { chrome: mat(0xd9dde0, { metal: 0.95, rough: 0.18 }), black: mat(0x18191b, { rough: 0.55 }) };
+    const M = { chrome: mat(0xd9dde0, { metal: 0.95, rough: 0.18, shade: 1 }), black: mat(0x18191b, { rough: 0.55, shade: 1 }) };
     const ws = [];
     const at = (x, y, z, r) => { const w = winch(r, M); w.position.set(x, y, z); ws.push(w); };
     for (const s of [-1, 1]) {
@@ -251,12 +251,16 @@ export function buildDeckGear() {
       const q = [[1.0, s * (hb(1.0) - 0.07)], [0.15, s * (hb(0.15) - 0.1)], [0.12, s * 0.55]].map(([x, z]) => new THREE.Vector3(x, sheerY(0) + 0.66, z));
       rails.push(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q), 30, 0.014, 6), st));
       rails.push(line([0.12, sheerY(0), s * 0.55], [0.12, sheerY(0) + 0.66, s * 0.55], 0.014, st));
-      rails.push(line([0.18, deckY(0.18, s * 0.32), s * 0.32], [0.18, sheerY(0) + 0.7, s * 0.32], 0.016, st)); // the gate's posts
+      // the gate's post and the cross bars that tie it into the pushpit upright (compact frame, as in the photo)
+      const gy = deckY(0.18, s * 0.3), top = gy + 0.58;
+      rails.push(line([0.18, gy, s * 0.3], [0.18, top, s * 0.3], 0.017, st));
+      for (const k of [0.26, 0.58]) rails.push(line([0.18, gy + k, s * 0.3], [0.12, gy + k, s * 0.55], 0.014, st));
     }
-    // the boarding gate between the pushpit halves: a top rail and two teak treads (photo of the stern)
+    // the boarding gate between the pushpit halves: low stainless frame with three horizontal bars (photo 2) and one
+    // teak step on the deck behind it
     const y0 = deckY(0.18, 0);
-    rails.push(tubeAlong([[0.18, sheerY(0) + 0.7, -0.32], [0.18, sheerY(0) + 0.76, -0.24], [0.18, sheerY(0) + 0.76, 0.24], [0.18, sheerY(0) + 0.7, 0.32]], 0.016, st, 16));
-    rails.push(rbox(0.2, 0.03, 0.62, 0.01, teak, 0.2, y0 + 0.3, 0), rbox(0.2, 0.03, 0.62, 0.01, teak, 0.22, sheerY(0) + 0.66, 0));
+    for (const k of [0.22, 0.4, 0.58]) rails.push(line([0.18, y0 + k, -0.3], [0.18, y0 + k, 0.3], k > 0.5 ? 0.017 : 0.012, st));
+    rails.push(rbox(0.2, 0.03, 0.56, 0.01, teak, 0.28, y0 + 0.02, 0));
     out.push(part(bake(group(...rails)), { id: 'barandas', name: 'Candeleros y guardamancebos', layer: 'cubierta', src: 'fotos',
       info: 'Los postes de acero (candeleros) sobre sus bases, con dos cables alrededor de la cubierta, el púlpito partido en la proa y el balcón de popa, con la puerta al medio y sus dos peldaños de teca para subir desde la plataforma.' }));
   }
@@ -294,20 +298,39 @@ export function buildDeckGear() {
   // Bimini and sprayhood: taupe canvas on stainless bows, the bimini with two clear panels to look up at the
   // sails, the sprayhood with three front windows (photos 1, 2, 14, 15).
   {
-    const canvas = mat(0xbcab90, { rough: 0.95, side: THREE.DoubleSide });
-    const seam = mat(0x857a6a, { rough: 0.9 });
-    const clear = mat(0xc4d4db, { rough: 0.05, opacity: 0.4, side: THREE.DoubleSide });
+    // Taupe canvas, about #9c9282 where the sun hits the top and #6e665a on the shaded underside. One double-sided
+    // material that reads the left half of the texture on the outside and the right half (with the zip panel) on the
+    // underside; the underside is darker and gets a warm emissive, since the sky light alone turns it a cold blue-grey.
+    const canvas = texMat(biminiTex(), 0xeee6da, 1, { rough: 0.95, side: THREE.DoubleSide, extra: { envMapIntensity: 0.4 } });
+    canvas.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <map_fragment>', `vec2 cuv = vec2(vMapUv.x * 0.5 + (gl_FrontFacing ? 0.0 : 0.5), vMapUv.y);
+          diffuseColor *= texture2D(map, cuv); if (!gl_FrontFacing) diffuseColor.rgb *= vec3(0.76, 0.76, 0.78);
+          else { float upf = dot(normalize(vNormal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)); diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.35, 0.92, upf)); } // sunlit top lighter, the aft and side flaps darker`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          totalEmissiveRadiance = gl_FrontFacing ? vec3(0.040, 0.034, 0.028) : vec3(0.010, 0.008, 0.006);`);
+    };
+    canvas.customProgramCacheKey = () => 'canvas2face';
+    const seam = mat(0x665d51, { rough: 0.95 });
+    // slightly grey-tinted clear vinyl that picks up a little sky
+    const clear = mat(0x6d7a82, { rough: 0.05, metal: 0.1, opacity: 0.3, side: THREE.DoubleSide, extra: { depthWrite: false, envMapIntensity: 1.4 } });
+    const uvs = (geo, nr, nc) => { const uv = []; for (let i = 0; i < nr; i++) for (let k = 0; k < nc; k++) uv.push(i / (nr - 1), k / (nc - 1)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return geo; };
     const st = steel();
-    const bimY = (i, k) => { const z = lerp(-1.95, 1.95, k / 16); return [lerp(2.05, 5.85, i / 12), 2.95 - 0.35 * (z / 1.95) ** 2 + 0.03 * Math.sin(i / 12 * Math.PI), z]; };
+    // The bimini canvas: a crown across the boat, a slight sag between the stainless bows (at x 2.1, 3.9, 5.8), and a
+    // flap hanging down from the aft bow. xs runs from the dropped aft edge to the last row before the sprayhood.
+    const BOWS = [2.1, 3.9, 5.8];
+    const sagAt = (x) => { for (let b = 0; b < 2; b++) if (x > BOWS[b] && x < BOWS[b + 1]) return -(b ? 0.02 : 0.016) * Math.sin(Math.PI * (x - BOWS[b]) / (BOWS[b + 1] - BOWS[b])); return 0; };
+    const NI = 26, xs = [1.93, 1.98, 2.03, ...Array.from({ length: NI + 1 }, (_, i) => lerp(2.1, 5.85, i / NI))];
+    const flap = [-0.2, -0.1, -0.03]; // how far the first rows hang below the canvas
+    const bimY = (i, k) => { const x = xs[i], z = lerp(-1.95, 1.95, k / 20), tz = z / 1.95; return [x, 2.95 - 0.35 * tz ** 2 + 0.03 * Math.sin(Math.min(1, (x - 2.05) / 3.8) * Math.PI) + sagAt(x) * (1 - 0.5 * tz * tz) + (i < 3 ? flap[i] * (1 - 0.3 * tz * tz) : 0), z]; };
     const bimRows = [];
-    for (let i = 0; i <= 12; i++) { const row = []; for (let k = 0; k <= 16; k++) row.push(new THREE.Vector3(...bimY(i, k))); bimRows.push(row); }
-    const bimini = new THREE.Mesh(loft(bimRows, { flip: true, matOf: (i, k) => i >= 6 && i < 9 && ((k >= 3 && k < 6) || (k >= 11 && k < 14)) ? 1 : 0 }), [canvas, clear]);
+    for (let i = 0; i < xs.length; i++) { const row = []; for (let k = 0; k <= 20; k++) row.push(new THREE.Vector3(...bimY(i, k))); bimRows.push(row); }
+    const NR = bimRows.length - 1, KC = 20;
     const trim = [];
-    // binding round the edge and the seams over the bows
-    trim.push(tubeAlong([...bimRows[0], ...bimRows.map(r => r[16]).slice(1), ...[...bimRows[12]].reverse().slice(1), ...bimRows.map(r => r[0]).reverse().slice(1)], 0.014, seam, 160, 5));
-    for (const i of [4, 8]) trim.push(tubeAlong(bimRows[i].map(p => p.clone().setY(p.y + 0.006)), 0.008, seam, 30, 4));
-    for (const x of [2.1, 3.9, 5.8]) {
-      const pts = []; for (let k = 0; k <= 16; k++) { const z = lerp(-1.95, 1.95, k / 16); pts.push(new THREE.Vector3(x, 2.94 - 0.35 * (z / 1.95) ** 2, z)); }
+    // a soft rolled hem round the edge (same dark tone as the canvas) and the stainless bows under it
+    trim.push(tubeAlong([...bimRows[0], ...bimRows.map(r => r[KC]).slice(1), ...[...bimRows[NR]].reverse().slice(1), ...bimRows.map(r => r[0]).reverse().slice(1)], 0.017, seam, 200, 6));
+    for (const x of BOWS) {
+      const pts = []; for (let k = 0; k <= 16; k++) { const z = lerp(-1.95, 1.95, k / 16); pts.push(new THREE.Vector3(x, 2.94 - 0.35 * (z / 1.95) ** 2 - 0.02, z)); }
       pts.unshift(new THREE.Vector3(x, deckY(x, 2.1), -2.15)); pts.push(new THREE.Vector3(x, deckY(x, 2.1), 2.15));
       trim.push(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.014, 5), st));
     }
@@ -317,9 +340,15 @@ export function buildDeckGear() {
       const row = []; for (let k = 0; k <= 16; k++) { const z = lerp(-w, w, k / 16); row.push(new THREE.Vector3(x, yb + (yt - yb) * Math.sqrt(Math.max(0, 1 - (z / w) ** 2)), z)); }
       sprayRows.push(row);
     }
-    // three front windows with canvas between them, and a window in each side
-    const win = (i, j) => (i >= 1 && i <= 4 && ((j >= 3 && j < 6) || (j >= 7 && j < 10) || (j >= 11 && j < 14))) || (i >= 2 && i <= 5 && (j === 1 || j === 14));
-    const spray = new THREE.Mesh(loft(sprayRows, { matOf: (i, j) => win(i, j) ? 1 : 0 }), [canvas, clear]);
+    // the bimini, with one more row at the end: the narrow canvas strip that joins it to the sprayhood's top edge.
+    // Two small tinted windows in the top (one row of panels each), not the big sky-blue squares.
+    const stripRow = []; for (let k = 0; k <= KC; k++) { const w = 1.62, z = lerp(-w, w, k / KC); stripRow.push(new THREE.Vector3(5.95, 1.5 + (2.72 - 1.5) * Math.sqrt(Math.max(0, 1 - (z / w) ** 2)), z)); }
+    const biminiGeo = loft([...bimRows, stripRow], { flip: true, matOf: () => 0 }); // the skylights are painted into the canvas texture
+    { const uv = []; for (let i = 0; i <= NR + 1; i++) for (let k = 0; k <= KC; k++) uv.push(Math.min(1, Math.max(0, ((i > NR ? 5.9 : xs[i]) - 1.93) / 4)), k / KC); biminiGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); }
+    const bimini = new THREE.Mesh(biminiGeo, [canvas, clear]);
+    // big clear windows: three across the front and one at each side, in a dark canvas frame with narrow posts between
+    const win = (i, j) => i >= 1 && i <= 6 && ((j >= 1 && j <= 4) || (j >= 6 && j <= 9) || (j >= 11 && j <= 14));
+    const spray = new THREE.Mesh(uvs(loft(sprayRows, { matOf: (i, j) => win(i, j) ? 1 : 0 }), 9, 17), [canvas, clear]);
     for (const i of [0, 5, 8]) trim.push(tubeAlong(sprayRows[i].map(p => p.clone().setY(p.y + 0.005)), 0.012, i === 0 ? seam : st, 30, 5));
     out.push(part(group(bimini, spray, bake(group(...trim))), { id: 'lonas', name: 'Bimini y capota', layer: 'lonas', src: 'fotos',
       info: 'El techo de lona color topo sobre el cockpit (bimini), sobre arcos de acero, con dos paneles transparentes para mirar las velas. Adelante, la capota con tres ventanas que protege la entrada. Los dos están en las fotos de Kiltro.', label: [4, 3.3, 0] }));

@@ -1,6 +1,7 @@
 // Part registry and material factory. Every clickable piece is registered with what it is,
 // which layer it belongs to and where its shape comes from.
 import * as THREE from 'three';
+import { metalEnvTex } from './textures.js';
 
 export const PARTS = [];
 
@@ -13,10 +14,40 @@ export function part(obj, meta) {
 }
 
 export function mat(color, o = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.6, metalness: o.metal ?? 0.0,
+  const m = new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.6, metalness: o.metal ?? 0.0,
     side: o.side ?? THREE.FrontSide, transparent: o.opacity != null, opacity: o.opacity ?? 1, ...(o.extra || {}) });
+  // Stainless and chrome reflect a neutral grey studio with light and dark streaks, not the blue sky dome.
+  if ((o.metal ?? 0) >= 0.5) m.envMap = metalEnvTex();
+  if (o.shade) shade(m);
+  return m;
 }
 
+// Soft shade under the bimini, for the exterior materials: no light, no shadow map. A fragment whose world
+// position is inside the canopy's footprint (x 1.9-6.6, to the sprayhood, |z| < 1.95, below the canopy at y 2.9) gets its lit colour
+// multiplied by `k`, with soft edges. Also a cheap ambient occlusion low in the cockpit well (the floor round the
+// bench bases and the table foot) and where the cushions meet the benches (y 1.30). 0 draw calls, one shared program.
+export function shade(m, k = 0.62) {
+  if (m.userData.shaded) return m; m.userData.shaded = true;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', 'varying vec3 vShW;\n#include <common>')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vShW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'varying vec3 vShW;\n#include <common>')
+      .replace('#include <opaque_fragment>', `{
+        float ax = smoothstep(1.85, 2.25, vShW.x) * (1.0 - smoothstep(6.6, 7.1, vShW.x));
+        float az = 1.0 - smoothstep(1.5, 1.95, abs(vShW.z));
+        float ay = 1.0 - smoothstep(2.35, 2.9, vShW.y);
+        float inB = ax * az * ay;
+        float well = step(abs(vShW.z), 1.6) * ax;
+        float tf = max(abs(vShW.x - 4.75) - 0.75, abs(vShW.z) - 0.14);
+        float ao = mix(0.72, 1.0, smoothstep(0.0, 0.3, tf)) * mix(0.85, 1.0, smoothstep(0.88, 1.2, vShW.y));
+        float seat = 1.0 - step(0.9, abs(vShW.z)) * step(1.306, vShW.y) * 0.2 * (1.0 - smoothstep(1.306, 1.37, vShW.y));
+        outgoingLight *= mix(1.0, ${k.toFixed(2)}, inB) * mix(1.0, ao, well * step(vShW.y, 1.25)) * mix(1.0, seat, well * step(vShW.y, 1.5));
+      }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'bimshade';
+  return m;
+}
 export const box = (w, h, d, m, x = 0, y = 0, z = 0) => {
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b;
 };

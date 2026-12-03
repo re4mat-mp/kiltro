@@ -553,6 +553,7 @@ if (location.hash === '#tour') startTour();
   const q = new URLSearchParams(location.search);
   if (q.has('step')) { startTour(); tourIdx = Math.min(TOUR.length, +q.get('step')) - 1; showStep(); }
   if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); fly = null; camera.position.set(c[0], c[1], c[2]); controls.target.set(c[3], c[4], c[5]); controls.update(); }
+  if (q.has('fov')) { persp.fov = +q.get('fov'); persp.updateProjectionMatrix(); } // ?fov=70 to match a phone photo
   if (q.has('shot') && q.has('step')) select(null);
   // ?walk goes straight inside, ?deck onto the deck; =x,z,yaw,pitch stands you at that spot (boat metres, radians)
   for (const key of ['walk', 'deck']) if (q.has(key)) {
