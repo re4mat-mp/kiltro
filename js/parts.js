@@ -62,7 +62,9 @@ function worldUV(geo, tile) {
 
 // Merge every mesh under root into one mesh per material, in root's space: a cabin's worth of small pieces
 // becomes a handful of draw calls. Materials with userData.tile get box-mapped UVs at that tile size (m).
-export function bake(root) {
+// clamp(v): optional, moves a vertex (Vector3, root space) and returns true if it moved; the triangles it
+// touched get a fresh flat normal.
+export function bake(root, clamp = null) {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert(), buckets = new Map();
   root.traverse(o => {
@@ -81,6 +83,17 @@ export function bake(root) {
       pos.set(g.attributes.position.array, k * 3); nor.set(g.attributes.normal.array, k * 3);
       if (g.attributes.uv) uv.set(g.attributes.uv.array, k * 2);
       k += g.attributes.position.count; g.dispose();
+    }
+    if (clamp) {
+      const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      for (let i = 0; i < pos.length; i += 9) {
+        let moved = false;
+        for (let k = 0; k < 9; k += 3) { v.fromArray(pos, i + k); if (clamp(v)) { v.toArray(pos, i + k); moved = true; } }
+        if (!moved) continue;
+        a.fromArray(pos, i); b.fromArray(pos, i + 3); c.fromArray(pos, i + 6);
+        const n = c.sub(b).cross(a.sub(b)).normalize();
+        if (n.lengthSq() > 0.5) for (let k = 0; k < 9; k += 3) n.toArray(nor, i + k);
+      }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));

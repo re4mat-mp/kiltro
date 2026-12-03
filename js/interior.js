@@ -10,6 +10,14 @@ import { part, mat, box, cyl, rbox, group, bake } from './parts.js';
 import { oakTex, soleTex, leatherTex, linenTex, instrumentsTex, ATLAS } from './textures.js';
 
 const hz = (x, y) => hullZAt(tOf(x), y);
+// Keeps every piece inside the hull: a vertex that pokes through is pulled in to 1.5 cm inside the skin, so
+// lockers, berths and settees follow the curve of the hull as built-in furniture does.
+const inHull = (v) => {
+  if (v.x < 0.15 || v.x > 16.9) return false;
+  const lim = Math.max(0.02, hz(v.x, v.y) - 0.015);
+  if (Math.abs(v.z) <= lim) return false;
+  v.z = Math.sign(v.z) * lim; return true;
+};
 const at = (o, p, r) => { o.position.set(...p); if (r) o.rotation.set(...r); return o; };
 
 // One set of materials per part (the selection glow works per material), all sharing the same textures.
@@ -232,7 +240,7 @@ export function buildInterior() {
       // night tables by the pillows
       fwd.push(cabinet(M, 14.95, lo + 0.05 + 0.25, s * 1.02, 0.36, 0.5, 0.3, { axis: 'x', side: -1, doors: 1, rows: 2, kick: 0.04 }));
     }
-    out.push(part(bake(group(...fwd)), { id: 'cabina-proa', name: 'Cabina del armador (proa)', layer: 'interior', src: 'fotos',
+    out.push(part(bake(group(...fwd), inHull), { id: 'cabina-proa', name: 'Cabina del armador (proa)', layer: 'interior', src: 'fotos',
       info: 'La cabina principal de Kiltro está adelante: cama isla de 2,10 × 1,60 m, muebles de madera clara a los costados y escotillas en el techo (foto del dormitorio). Tiene su propio baño.',
       label: [14.1, 1.1, 0] }));
   }
@@ -243,7 +251,7 @@ export function buildInterior() {
       at(cyl(0.17, 0.13, 0.05, M.china, 20), [12.9, lo + 0.895, 1.2]),
       at(cyl(0.012, 0.012, 0.16, M.chrome, 8), [12.9, lo + 0.95, 1.43]),
       head(M, 12.75, lo + 0.05, 0.55, 1));
-    out.push(part(bake(fhead), { id: 'bano-proa', name: 'Baño de la cabina de proa', layer: 'interior', src: 'estimado',
+    out.push(part(bake(fhead, inHull), { id: 'bano-proa', name: 'Baño de la cabina de proa', layer: 'interior', src: 'estimado',
       info: 'Baño privado de la cabina de proa, con ducha. Lado y tamaño estimados: no está en las fotos.' }));
   }
 
@@ -279,7 +287,7 @@ export function buildInterior() {
     // TV on the forward bulkhead, port side
     sal.push(rbox(0.04, 0.42, 0.72, 0.008, M.black, 12.36, hi + 1.35, -0.6));
     sal.push(box(0.004, 0.38, 0.68, mat(0x0b1016, { rough: 0.05, metal: 0.3 }), 12.338, hi + 1.35, -0.6));
-    out.push(part(bake(group(...sal)), { id: 'salon', name: 'Salón', layer: 'interior', src: 'fotos',
+    out.push(part(bake(group(...sal), inHull), { id: 'salon', name: 'Salón', layer: 'interior', src: 'fotos',
       info: 'Salón elevado con ventanas alrededor: sofá largo de cuero crema a babor, y a estribor una U con la mesa plegable de madera y dos sillones giratorios. La tele va en el mamparo de proa. Todo esto sale de las fotos.',
       label: [10.9, 1.4, 0] }));
   }
@@ -328,7 +336,7 @@ export function buildInterior() {
     }
     // lockers above, along the hull
     gal.push(cabinet(M, 7.65, lo + 1.38, gz - 0.12, 1.9, 0.32, 0.32, { axis: 'z', side: 1, doors: 4, kick: 0 }));
-    out.push(part(bake(group(...gal)), { id: 'cocina', name: 'Cocina', layer: 'interior', src: 'fotos',
+    out.push(part(bake(group(...gal), inHull), { id: 'cocina', name: 'Cocina', layer: 'interior', src: 'fotos',
       info: 'Cocina en U a babor, al lado de la escala: horno y cocinilla de 3 platos con cardán, y una península con lavaplatos doble que mira al salón, con un vidrio contra salpicaduras (fotos). El que cocina queda un escalón más abajo.',
       label: [7.7, 1.3, -1.2] }));
   }
@@ -352,7 +360,7 @@ export function buildInterior() {
     // seat with a leather cushion; the washing machine is under it (reviews)
     nav.push(rbox(0.56, 0.4, 0.52, 0.02, M.oak, 7.2, lo + 0.2, nz - 0.25));
     nav.push(rbox(0.56, 0.1, 0.52, 0.04, M.leather, 7.2, lo + 0.45, nz - 0.25, 2));
-    out.push(part(bake(group(...nav)), { id: 'navegacion', name: 'Mesa de navegación', layer: 'interior', src: 'fábrica',
+    out.push(part(bake(group(...nav), inHull), { id: 'navegacion', name: 'Mesa de navegación', layer: 'interior', src: 'fábrica',
       info: 'A estribor, frente a la cocina: la mesa de cartas, el tablero eléctrico con todos los interruptores, la radio y los instrumentos. Según las reseñas, la lavadora va bajo el asiento.',
       label: [7.9, 1.4, 1.3] }));
   }
@@ -398,7 +406,7 @@ export function buildInterior() {
       aft.push(at(cyl(0.15, 0.12, 0.05, M.china, 18), [5.0, la + 0.865, vz - s * 0.05]));
       aft.push(head(M, 5.0, la, s * (hz(5.0, 0.4) - 1.05), -s));
     }
-    out.push(part(bake(group(...aft)), { id: 'cabinas-popa', name: 'Cabinas de popa', layer: 'interior', src: 'fotos',
+    out.push(part(bake(group(...aft), inHull), { id: 'cabinas-popa', name: 'Cabinas de popa', layer: 'interior', src: 'fotos',
       info: 'Dos cabinas iguales, una a cada lado de la escala, cada una con dos camas individuales que se pueden juntar. El techo es bajo sobre la cama de adentro porque arriba está el piso del cockpit; la ventanita da al cockpit (fotos). Cada una con su baño (estimado).',
       label: [3.6, 0.9, 1.6] }));
   }
