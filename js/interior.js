@@ -218,11 +218,36 @@ export function buildInterior() {
   {
     const M = kit();
     out.push(part(bake(group(
-      bulkhead(12.4, hi, [[0.38, 0.62, 1.85]], M.oak),
+      // a door must stay under the top of its bulkhead (the deck, here), or the opening does not get cut at all
+      bulkhead(12.4, hi, [[0.38, 0.62, 1.5]], M.oak),
       bulkhead(15.3, lo + 0.05, [[0.0, 0.5, 1.4]], M.oak),
-      bulkhead(6.25, lo, [[-0.78, 0.58, 1.6], [0.78, 0.58, 1.6], [0, 0.85, 1.2]], M.oak),
+      bulkhead(6.25, lo, [[-0.78, 0.58, 1.5], [0.78, 0.58, 1.5], [0, 0.85, 1.2]], M.oak),
     )), { id: 'mamparos', name: 'Mamparos', layer: 'interior', src: 'estimado',
       info: 'Las paredes de madera que dividen el barco. Las puertas están donde se ven en las fotos: la de la cabina de proa al lado del televisor, y las de las cabinas de popa a cada lado de la escala.' }));
+  }
+
+  // Cabin doors, standing open: oak leaves with a chrome lever on each face (photos 6, 8, 9). The owner's door
+  // swings into its cabin as in the photo; the aft ones swing out toward the galley and the chart table, because
+  // here the aft cabins sit under the cockpit floor and a leaf opening inward would go through it.
+  {
+    const M = kit(), t = 0.032;
+    // hinged at (x, zh), w wide and h tall from y0; a = the angle it stands at (0 = pointing forward, along +x)
+    const leaf = (x, zh, y0, w, h, a) => {
+      const g = group(box(w, h, t, M.oak, w / 2, h / 2, 0));
+      for (const s of [-1, 1]) {
+        g.add(at(cyl(0.026, 0.026, 0.012, M.chrome, 14), [w - 0.07, 0.98, s * (t / 2 + 0.006)], [Math.PI / 2, 0, 0]));
+        g.add(box(0.13, 0.018, 0.018, M.chrome, w - 0.12, 0.98, s * (t / 2 + 0.022)));
+      }
+      g.position.set(x, y0, zh); g.rotation.y = a;
+      return g;
+    };
+    const open = THREE.MathUtils.degToRad(5); // a little past square, toward the hull
+    out.push(part(bake(group(
+      leaf(12.43, 0.685, hi + 0.015, 0.6, 1.47, THREE.MathUtils.degToRad(30)), // open 60°: any wider and it would hit the toilet
+      leaf(6.275, -1.065, lo + 0.015, 0.56, 1.47, open),
+      leaf(6.275, 1.065, lo + 0.015, 0.56, 1.47, -open),
+    )), { id: 'puertas', name: 'Puertas de las cabinas', layer: 'interior', src: 'fotos',
+      info: 'Puertas de roble con manilla cromada, como en las fotos: la de la cabina del armador al lado de la tele, y una a cada lado de la escala para las cabinas de popa. Aquí están abiertas: tócalas para pasar.' }));
   }
 
   // ---- Owner's cabin forward ----

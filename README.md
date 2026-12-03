@@ -11,9 +11,11 @@ systems. The page is in Spanish.
 ## What you can do
 
 - **Guided tour** (`Recorrido`): eleven steps, from the keel under water to the tender coming out of its garage.
-- **Walk inside** (`Entrar`): go down the companionway and walk around the saloon, galley, nav station, cabins
-  and heads like a house tour. Tap the floor to walk there, drag to look around, pinch (or the mouse wheel) to
-  see more or less; arrow keys work on a computer. Tapping furniture still opens its card.
+- **Walk on board** (`Caminar`): stand in the cockpit and walk the deck (round the wheels, up the side decks, out
+  to the bow), then go down the companionway (`Bajar`, or tap the steps) and walk the saloon, galley, nav station
+  and the three cabins like a house tour; tap a cabin door to go through it. Tap the floor to walk there, drag to
+  look around, pinch (or the mouse wheel) to see more or less; arrow keys work on a computer. Tapping something
+  close by opens its card; tapping something farther off walks you to it.
 - **Tap any part** to see what it is and where the information comes from.
 - **Layers**: hull, keel, deck, canvas, rig, sails, interior, engine, and the electrical, water and fuel runs.
 - **Look inside**: cut the boat at any height (dollhouse view), cut it in half, make the hull see-through, or
@@ -34,13 +36,15 @@ download. The hull is generated from mathematical functions of length, height an
 mountains and villages are procedural too. So are the interior textures (oak, the teak-and-holly sole,
 leather, linen, the nav instruments) and the hand-lettered name on the stern: drawn on small canvases at load.
 Each interior part is merged into one mesh per material, so the added detail costs few draw calls on a phone.
-The walk mode builds everything it needs on the first entry, so the page loads as before: a walkable map of the
-floors on a 5 cm grid (made from the furniture's own triangles, with the bulkheads' door openings and the step up
-into the saloon), a lining under the deck and coachroof, the hull windows and hatches seen from inside, and five
-warm cabin lights without shadows.
+The walk mode builds everything it needs the first time you use it, so the page loads as before: a walkable map of
+each level on a 5 cm grid (sampled from the furniture's and the deck gear's own triangles, with the bulkheads'
+door openings, the coachroof, the cockpit's sides and the steps between floors), and, the first time you go below,
+a lining under the deck and coachroof, the hull windows and hatches seen from inside, and five warm cabin lights
+without shadows. On deck nothing is added: same lights, same draw calls as the outside view.
 
 Review hooks for screenshots: `?step=7` opens that tour step, `?cam=px,py,pz,tx,ty,tz` places the camera,
-`?shot` hides the interface, and `?walk` (or `?walk=x,z,yaw,pitch`, boat metres and radians) stands you inside.
+`?shot` hides the interface, and `?walk` / `?deck` (or `?walk=x,z,yaw,pitch`, boat metres and radians) stand you
+inside or on deck.
 
 ```
 index.html        UI, styles, panel, tour box
@@ -54,7 +58,7 @@ js/textures.js    procedural textures (interior, teak deck, non-skid, helm, band
 js/systems.js     engine, tanks, cable and pipe runs, tender
 js/scene.js       Amalfi coast: sea, sky, terrain, villages
 js/tour.js        the guided tour steps
-js/walk.js        walking inside: the walkable map, paths, look and tap, the inner lining and cabin lights
+js/walk.js        walking on deck and inside: the walkable maps, paths, look and tap, the inner lining and lights
 js/main.js        camera, layers, cuts, picking, labels
 js/parts.js       part registry, materials, rounded boxes, merging
 research/specs.md the sourced specification notes

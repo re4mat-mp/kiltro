@@ -413,8 +413,9 @@ function buildUI() {
   document.getElementById('panelToggle').onclick = () => document.body.classList.toggle('panel-open');
   document.getElementById('tourBtn').onclick = () => startTour();
   document.getElementById('helpBtn').onclick = () => document.getElementById('help').hidden = false;
-  document.querySelectorAll('[data-walk]').forEach(b => b.onclick = () => enterWalk());
+  document.querySelectorAll('[data-walk]').forEach(b => b.onclick = () => enterWalk({ deck: b.dataset.walk === 'deck' }));
   document.getElementById('walkExit').onclick = exitWalk;
+  document.getElementById('walkSwitch').onclick = () => walk.toggle();
   document.getElementById('helpClose').onclick = () => document.getElementById('help').hidden = true;
   syncLayerVisibility();
 }
@@ -457,8 +458,8 @@ function endTour() {
   state.cutH = null; state.cutL = false; applyClipping(); garageTarget = 0; syncLayerVisibility(); view('general');
 }
 
-// ---------- Walking inside ----------
-const walk = createWalk({ scene, boat, renderer, dom: labelRenderer.domElement, PARTS, partOf, visibleDeep, select, hemi, camera: persp });
+// ---------- Walking on deck and inside ----------
+const walk = createWalk({ scene, boat, renderer, dom: labelRenderer.domElement, PARTS, partOf, visibleDeep, select, hemi, camera: persp, ocean: env.ocean });
 let panelWasOpen = false;
 function enterWalk(opts = {}) {
   if (walk.active || walk.busy) return;
@@ -476,8 +477,6 @@ function enterWalk(opts = {}) {
   panelWasOpen = document.body.classList.contains('panel-open');
   document.body.classList.add('walking'); document.body.classList.remove('panel-open');
   controls.enabled = false;
-  // the soles are below the waterline: lower the sea under them while inside (from the windows it looks the same)
-  env.ocean.position.y = -0.6;
   walk.enter(opts);
 }
 function exitWalk() {
@@ -555,8 +554,11 @@ if (location.hash === '#tour') startTour();
   if (q.has('step')) { startTour(); tourIdx = Math.min(TOUR.length, +q.get('step')) - 1; showStep(); }
   if (q.has('cam')) { const c = q.get('cam').split(',').map(Number); fly = null; camera.position.set(c[0], c[1], c[2]); controls.target.set(c[3], c[4], c[5]); controls.update(); }
   if (q.has('shot') && q.has('step')) select(null);
-  // ?walk goes straight inside; ?walk=x,z,yaw,pitch stands you at that spot (boat metres, radians)
-  if (q.has('walk')) { const w = (q.get('walk') || '').split(',').filter(Boolean).map(Number); enterWalk(w.length ? { instant: true, x: w[0], z: w[1], yaw: w[2], pitch: w[3] } : { instant: true }); }
+  // ?walk goes straight inside, ?deck onto the deck; =x,z,yaw,pitch stands you at that spot (boat metres, radians)
+  for (const key of ['walk', 'deck']) if (q.has(key)) {
+    const w = (q.get(key) || '').split(',').filter(Boolean).map(Number);
+    enterWalk(Object.assign({ instant: true, deck: key === 'deck' }, w.length ? { x: w[0], z: w[1], yaw: w[2], pitch: w[3] } : {}));
+  }
 }
 window.__boat = { walk, enterWalk, exitWalk, PARTS, view, setPlan, select, state, scene, camera: () => camera, layerGroups, applyGarage, toggleGarage, startTour, renderer, ready: performance.now() };
 document.getElementById('loading').remove();
