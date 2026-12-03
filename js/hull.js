@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { S, COLORS } from './specs.js';
 import { L, halfBeam, keelY, sheerY, hullPoint, hullZAt, tOf, deckY, loft, fan, foil, mergeGeos, smooth, lerp } from './geom.js';
 import { part, mat, box, cyl, group, rbox, bake, texMat, vertexUV, shade } from './parts.js';
-import { nameTex, pocketTex, teakDeckTex, nonSkidTex, bandTex, tableTeakTex, instrumentsTex, ATLAS } from './textures.js';
+import { nameTex, pocketTex, teakDeckTex, nonSkidTex, bandTex, companionTex, tableTeakTex, instrumentsTex, ATLAS } from './textures.js';
 import { hatch, treadShape } from './exterior.js';
 
 // Hull paint by height: antifouling, boot stripe, white topsides; light grey inside.
@@ -211,7 +211,7 @@ export function buildDeck() {
   const floorY = 0.88;
   const yTop = (x, z) => deckY(x, z);
   const nx = 16;
-  const gel = mat(0xf4f4f2, { rough: 0.4, side: THREE.DoubleSide, shade: 1 }); gel.emissive = new THREE.Color(0x3a3833); gel.envMapIntensity = 0.45; // warm, not sky-blue, in the shade
+  const gel = mat(0xf4f4f2, { rough: 0.4, side: THREE.DoubleSide, shade: 1 }); gel.emissive = new THREE.Color(0x4a3f33); gel.envMapIntensity = 0.28; // warm, not sky-blue, in the shade
   const sideWall = (sgn) => {
     const rows = [];
     for (let i = 0; i <= nx; i++) { const x = lerp(S.cockpitFrom, S.cockpitTo, i / nx); rows.push([new THREE.Vector3(x, floorY, sgn * cw), new THREE.Vector3(x, yTop(x, cw), sgn * cw)]); }
@@ -221,7 +221,7 @@ export function buildDeck() {
   const floor = box(S.cockpitTo - S.cockpitFrom, 0.04, 2 * cw, floorTeak, (S.cockpitFrom + S.cockpitTo) / 2, floorY - 0.02, 0);
   const aftWall = box(0.04, yTop(S.cockpitFrom, 0) - floorY, 2 * cw, gel, S.cockpitFrom, (floorY + yTop(S.cockpitFrom, 0)) / 2, 0);
   const cushion = mat(0x766e61, { rough: 0.95, shade: 1 }); cushion.emissive = new THREE.Color(0x5a5245); cushion.envMapIntensity = 0.25; // warm taupe even in the shade (the sky light alone turns it blue)
-  const benchW = mat(0xf2f2ef, { rough: 0.45, shade: 1 }); benchW.emissive = new THREE.Color(0x34322e); benchW.envMapIntensity = 0.5;
+  const benchW = mat(0xf2f2ef, { rough: 0.45, shade: 1 }); benchW.emissive = new THREE.Color(0x433a30); benchW.envMapIntensity = 0.3;
   const benches = [];
   const CO = coaming();
   for (const s of [-1, 1]) {
@@ -260,10 +260,10 @@ export function coaming() {
 // lids with ring pulls (a small one forward, a big one aft), the leaves along the sides, a stainless grab bar at
 // each end and the Raymarine plotter on its white pod facing the wheels.
 function buildCockpitTable(floorY) {
-  const wood = texMat(tableTeakTex(), 0xffffff, 0.6, { rough: 0.8, shade: 1 }); wood.emissive = new THREE.Color(0x9b8b72); wood.envMapIntensity = 0.3;
+  const wood = texMat(tableTeakTex(), 0xffffff, 0.6, { rough: 0.8, shade: 1 }); wood.emissive = new THREE.Color(0x7a5836); wood.envMapIntensity = 0.3;
   const st = mat(COLORS.metal, { metal: 0.9, rough: 0.28, shade: 1 });
   const white = mat(0xf6f6f4, { rough: 0.3, shade: 1 });
-  const seam = mat(0x7d7262, { rough: 0.9, shade: 1 });
+  const seam = mat(0xa8865a, { rough: 0.9, shade: 1 });
   const x0 = 3.6, x1 = 5.95, xc = (x0 + x1) / 2, top = floorY + 0.72, hw = 0.45;
   const parts = [
     rbox(1.5, top - floorY - 0.05, 0.46, 0.06, white, xc + 0.05, floorY + (top - floorY - 0.05) / 2, 0), // the moulded base
@@ -342,8 +342,10 @@ function buildCoachroof() {
     texMat(nonSkidTex(), COLORS.coachroof, 0.3, { rough: 1.0, shade: 1 })]);
   roof.material[2].envMapIntensity = 0.25;
   // aft face with the companionway opening
-  const aft = new THREE.Mesh(fan(rows[0], false), mat(COLORS.coachroof, { rough: 0.35, side: THREE.DoubleSide, shade: 1 }));
-  const comp = box(0.03, 0.9, 0.82, mat(0x2a2016, { rough: 0.3, opacity: 0.85 }), S.coachroofFrom - 0.02, 1.38, 0);
+  const aftM = mat(COLORS.coachroof, { rough: 0.35, side: THREE.DoubleSide, shade: 1 }); aftM.emissive = new THREE.Color(0x4a3f33); aftM.envMapIntensity = 0.3; // warm in the shade
+  const aft = new THREE.Mesh(fan(rows[0], false), aftM);
+  const comp = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.9), new THREE.MeshBasicMaterial({ map: companionTex() }));
+  comp.rotation.y = -Math.PI / 2; comp.position.set(S.coachroofFrom - 0.03, 1.38, 0); // faces aft, into the cockpit
   // flush deck hatches: aluminium frames, smoked lenses, black handles (photos 3 and 4). Laid on the roof's
   // slope and crown, and on the foredeck's camber.
   const HM = { alu: mat(0xc3c8cc, { metal: 0.75, rough: 0.3 }), lens: mat(0x131415, { rough: 0.14, metal: 0.1 }), black: mat(0x1c1c1e, { rough: 0.6 }) };

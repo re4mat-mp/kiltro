@@ -74,12 +74,12 @@ export const oakTex = () => memo('oak', () => {
 // Weathered cockpit-table teak: pale grey-white, fine grain along u, no plank lines. One tile = 0.6 m.
 export const tableTeakTex = () => memo('tableTeak', () => {
   const warp = noise2(31, 6), fine = noise2(32, 96), fleck = noise2(33, 160), band = noise2(34, 5);
-  return paint(256, '#d6cdbd', (u, v) => {
+  return paint(256, '#c9a679', (u, v) => {
     const g = v + 0.01 * warp(u, v) + 0.002 * fine(u, v);
     const ring = 0.5 + 0.5 * Math.sin(2 * Math.PI * (9 * g + 0.4 * band(u, v)));
     const line = Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * 64 * g), 10);
     const t = 0.18 * ring + 0.26 * line + 0.2 * fleck(u, v) - 0.05;
-    return [mix(244, 206, t), mix(230, 190, t), mix(204, 160, t)];
+    return [mix(240, 200, t), mix(204, 160, t), mix(150, 104, t)]; // honey-teak, warm
   });
 });
 
@@ -262,6 +262,22 @@ export const pocketTex = () => memo('pocket', () => {
   g.fillStyle = 'rgba(60,70,80,0.12)'; g.fillRect(0, 0, 128, 1.5); g.fillRect(0, 0, 1.5, 64); g.fillRect(126.5, 0, 1.5, 64); g.fillRect(0, 62.5, 128, 1.5);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
+});
+
+// The open companionway seen from the cockpit: dark warm-brown cabin behind a thin stainless frame, a hint of the
+// varnished side panels, the top step and a dull glow from the saloon. Unlit (basic material), 0.82 x 0.9 m.
+export const companionTex = () => memo('companion', () => {
+  const c = canvas(64, 64), g = c.getContext('2d');
+  g.fillStyle = '#17100a'; g.fillRect(0, 0, 64, 64);
+  const side = g.createLinearGradient(0, 0, 64, 0); // varnished jambs, a touch lighter than the void
+  side.addColorStop(0, 'rgba(92,52,28,0.9)'); side.addColorStop(0.2, 'rgba(40,24,14,0)'); side.addColorStop(0.8, 'rgba(40,24,14,0)'); side.addColorStop(1, 'rgba(92,52,28,0.9)');
+  g.fillStyle = side; g.fillRect(3, 3, 58, 58);
+  const glow = g.createRadialGradient(32, 26, 2, 32, 26, 26); glow.addColorStop(0, 'rgba(110,70,40,0.55)'); glow.addColorStop(1, 'rgba(110,70,40,0)');
+  g.fillStyle = glow; g.fillRect(3, 3, 58, 58);
+  g.fillStyle = '#4a2c18'; g.fillRect(6, 52, 52, 4); g.fillStyle = '#25160c'; g.fillRect(6, 56, 52, 5); // top step and riser
+  g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(3, 3, 58, 6); // the sprayhood's shadow across the top
+  g.strokeStyle = '#8d9296'; g.lineWidth = 2; g.strokeRect(1, 1, 62, 62); // stainless frame
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 });
 
 // The polished band across the transom with the builder's name stamped in the middle.

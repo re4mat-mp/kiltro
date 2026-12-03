@@ -41,7 +41,7 @@ export function shade(m, k = 0.62) {
         float tf = max(abs(vShW.x - 4.75) - 0.75, abs(vShW.z) - 0.14);
         float ao = mix(0.72, 1.0, smoothstep(0.0, 0.3, tf)) * mix(0.85, 1.0, smoothstep(0.88, 1.2, vShW.y));
         float seat = 1.0 - step(0.9, abs(vShW.z)) * step(1.306, vShW.y) * 0.2 * (1.0 - smoothstep(1.306, 1.37, vShW.y));
-        outgoingLight *= mix(1.0, ${k.toFixed(2)}, inB) * mix(1.0, ao, well * step(vShW.y, 1.25)) * mix(1.0, seat, well * step(vShW.y, 1.5));
+        outgoingLight *= mix(vec3(1.0), vec3(${(k*1.07).toFixed(3)}, ${(k*0.97).toFixed(3)}, ${(k*0.86).toFixed(3)}), inB) * mix(1.0, ao, well * step(vShW.y, 1.25)) * mix(1.0, seat, well * step(vShW.y, 1.5));
       }
       #include <opaque_fragment>`);
   };
