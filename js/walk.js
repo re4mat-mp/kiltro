@@ -205,8 +205,10 @@ function buildSkin(parts) {
   // the coachroof from inside: its own shape, lining where it is solid and a light tint where it is glass
   const roofPart = parts.find(p => p.userData.part.id === 'superestructura');
   const roof = roofPart.children[0];
-  const roofIn = new THREE.Mesh(roof.geometry, [Object.assign(lining.clone(), { side: THREE.BackSide }),
-    mat(0xd6ecf7, { rough: 0.05, opacity: 0.1, side: THREE.BackSide, extra: { depthWrite: false } })]);
+  const liningIn = Object.assign(lining.clone(), { side: THREE.BackSide });
+  // material groups as on the roof: solid sides, glass, the non-skid top (solid from inside)
+  const roofIn = new THREE.Mesh(roof.geometry, [liningIn,
+    mat(0xd6ecf7, { rough: 0.05, opacity: 0.1, side: THREE.BackSide, extra: { depthWrite: false } }), liningIn]);
   // hull windows: from inside they read as bright panes; deck hatches as skylights
   const panes = [];
   for (const side of [-1, 1]) {

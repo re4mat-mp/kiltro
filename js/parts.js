@@ -105,3 +105,19 @@ export function bake(root, clamp = null) {
   }
   return out;
 }
+
+// Box-mapped UVs in metres for an indexed geometry (a loft), chosen per vertex from its normal: the same
+// projection as bake() uses, for surfaces that keep their own mesh.
+export function vertexUV(geo, tile) {
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)), x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (ay >= ax && ay >= az) { uv[2 * i] = x / tile; uv[2 * i + 1] = z / tile; }
+    else if (ax >= az) { uv[2 * i] = z / tile; uv[2 * i + 1] = y / tile; }
+    else { uv[2 * i] = x / tile; uv[2 * i + 1] = y / tile; }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+// A material with a procedural map, tiled in metres when the part is baked.
+export function texMat(map, color, tile, o = {}) { const m = mat(color, o); m.map = map; m.userData.tile = tile; return m; }

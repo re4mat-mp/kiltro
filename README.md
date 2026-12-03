@@ -47,9 +47,10 @@ index.html        UI, styles, panel, tour box
 js/specs.js       dimensions and the spec sheet
 js/geom.js        hull shape functions, loft, foils
 js/hull.js        hull, transom garage, deck, keel and rudder
-js/rig.js         mast, boom, rigging, sails, deck gear, bimini
+js/rig.js         mast, boom, rigging, sails, deck gear, bimini and sprayhood
+js/exterior.js    deck fittings: hatches, winches, clutches, cleats, fenders, lifebuoy
 js/interior.js    cabins, saloon, galley, nav station
-js/textures.js    procedural interior textures and the stern lettering
+js/textures.js    procedural textures (interior, teak deck, non-skid, helm, band) and the stern lettering
 js/systems.js     engine, tanks, cable and pipe runs, tender
 js/scene.js       Amalfi coast: sea, sky, terrain, villages
 js/tour.js        the guided tour steps

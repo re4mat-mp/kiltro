@@ -174,3 +174,76 @@ export const nameTex = () => memo('name', () => {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 });
+
+// ---- Exterior ----
+
+// Laid teak deck: weathered silver-brown planks with black caulking, running fore and aft along u, the odd butt
+// joint across a plank. One tile = 1.0 m, 18 planks of about 5.5 cm.
+export const teakDeckTex = () => memo('teakDeck', () => {
+  const warp = noise2(51, 8), fine = noise2(52, 128), streak = noise2(53, 16), tone = rng(54);
+  const N = 18, plank = Array.from({ length: N }, () => [tone() * 0.4, tone(), tone()]);
+  return paint(512, '#a8937a', (u, v, x, y) => {
+    const pw = 512 / N, p = Math.floor(y / pw), inP = y - p * pw;
+    if (inP < 2.6) return [34, 30, 27]; // black caulking between planks
+    const [shade, ph, joint] = plank[p];
+    const ju = (u + joint) % 1;
+    if (ju < 0.006) return [34, 30, 27]; // butt joint, one per plank per tile
+    const g = v * N + ph * 5 + 0.3 * warp(u, v);
+    const line = Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * (7 * g + 2 * streak(u, v))), 8);
+    const t = shade + 0.22 * line + 0.22 * fine(u, v) + (inP < 4.2 ? 0.12 : 0) - 0.05;
+    return [mix(190, 132, t), mix(172, 114, t), mix(146, 90, t)];
+  });
+});
+
+// Moulded non-skid: an off-white field of fine raised dots. Light, so the material colour still reads as it is.
+// One tile = 0.3 m.
+export const nonSkidTex = () => memo('nonSkid', () => {
+  const big = noise2(61, 4), peb = noise2(62, 96);
+  return paint(256, '#f6f5f1', (u, v, x, y) => {
+    const dot = ((x % 4) < 2) !== ((y % 4) < 2) ? 1 : 0;
+    const t = 0.25 * big(u, v) + 0.45 * Math.pow(peb(u, v), 3) + 0.25 * dot;
+    return [mix(255, 226, t), mix(255, 225, t), mix(252, 218, t)];
+  });
+});
+
+// The helm console face (white moulding): two Raymarine displays, switch panels, the bow-thruster joystick
+// pad and the compass ring. Drawn once with canvas shapes.
+export const helmTex = () => memo('helm', () => {
+  const c = canvas(512, 256), g = c.getContext('2d');
+  g.fillStyle = '#f3f3f0'; g.fillRect(0, 0, 512, 256);
+  const disp = (x, y, w, h, txt) => {
+    g.fillStyle = '#0d0f11'; g.fillRect(x, y, w, h);
+    g.fillStyle = '#1b2a33'; g.fillRect(x + 6, y + 6, w - 12, h - 22);
+    g.fillStyle = '#e8eef2'; g.font = `bold ${Math.round(h * 0.34)}px sans-serif`; g.textAlign = 'center';
+    g.fillText(txt, x + w / 2, y + h * 0.58);
+    g.fillStyle = '#555'; for (let k = 0; k < 4; k++) g.fillRect(x + 10 + k * (w - 20) / 4, y + h - 12, (w - 20) / 4 - 6, 6);
+  };
+  disp(20, 30, 110, 96, '6.4'); disp(140, 30, 110, 96, '12°');
+  for (const [x, y] of [[268, 36], [268, 96], [330, 36]]) { // rocker switch panels
+    g.fillStyle = '#1a1b1d'; g.fillRect(x, y, 52, 50);
+    g.fillStyle = '#3a3c40'; for (let k = 0; k < 3; k++) g.fillRect(x + 6 + k * 15, y + 8, 11, 34);
+  }
+  g.fillStyle = '#16171a'; g.fillRect(20, 150, 230, 80); // autopilot head
+  g.fillStyle = '#28414e'; g.fillRect(30, 160, 120, 60);
+  g.fillStyle = '#d8dde0'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.fillText('AUTO', 90, 202);
+  g.fillStyle = '#c62828'; g.fillRect(166, 166, 30, 22); g.fillStyle = '#2e7d32'; g.fillRect(206, 166, 30, 22);
+  // compass: black dome seen from above, white card
+  g.fillStyle = '#1a1a1a'; g.beginPath(); g.arc(420, 128, 74, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ece9df'; g.beginPath(); g.arc(420, 128, 56, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#222'; g.lineWidth = 2;
+  for (let k = 0; k < 36; k++) { const a = k * Math.PI / 18, r0 = k % 9 ? 48 : 38; g.beginPath(); g.moveTo(420 + r0 * Math.cos(a), 128 + r0 * Math.sin(a)); g.lineTo(420 + 56 * Math.cos(a), 128 + 56 * Math.sin(a)); g.stroke(); }
+  g.fillStyle = '#c62828'; g.beginPath(); g.moveTo(420, 76); g.lineTo(412, 96); g.lineTo(428, 96); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+});
+
+// The polished band across the transom with the builder's name stamped in the middle.
+export const bandTex = () => memo('band', () => {
+  const c = canvas(2048, 32), g = c.getContext('2d');
+  const s = g.createLinearGradient(0, 0, 0, 32); s.addColorStop(0, '#f4f6f8'); s.addColorStop(0.5, '#9aa3ab'); s.addColorStop(1, '#dfe3e7');
+  g.fillStyle = s; g.fillRect(0, 0, 2048, 32);
+  g.fillStyle = '#5c646b'; g.font = '22px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('J E A N N E A U   Y A C H T S', 1024, 17);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+});
