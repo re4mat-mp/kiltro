@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kiltro · Jeanneau 57 en 3D</title>
+<meta name="description" content="Modelo 3D interactivo de un Jeanneau 57: exterior, interior, aparejo, motor y sistemas. Modelo no oficial.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kiltro · Jeanneau 57 en 3D">
+<meta property="og:description" content="Recorre el barco por fuera y por dentro, fondeado en la costa amalfitana: velas, cabinas, motor, cables y el bote. Hecho para jugar.">
+<meta property="og:url" content="https://re4mat-mp.github.io/kiltro/">
+<meta property="og:image" content="https://re4mat-mp.github.io/kiltro/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="es_CL">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b5cad">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⛵</text></svg>">
+<style>
+  :root { --ink: #10202e; --muted: #5b6b78; --line: #d9e1e7; --bg: #ffffff; --accent: #0b5cad; --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: var(--font); color: var(--ink); background: #cfe3f1; }
+  #app { position: fixed; inset: 0; }
+  .labels { position: absolute; inset: 0; }
+  .tag { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.88); border: 1px solid rgba(16,32,46,.15); cursor: pointer; white-space: nowrap; pointer-events: auto; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .tag:hover { background: #fff; border-color: var(--accent); }
+  .dim { font-size: 12px; font-weight: 600; color: #0d2a44; background: rgba(255,255,255,.85); padding: 1px 6px; border-radius: 4px; }
+  .room { font-size: 13px; font-weight: 600; color: #0d2a44; background: rgba(255,255,255,.7); padding: 2px 6px; border-radius: 4px; }
+  header { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); pointer-events: none; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 700; background: rgba(255,255,255,.9); padding: 6px 12px; border-radius: 10px; pointer-events: auto; }
+  header h1 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 6px; }
+  header .sp { flex: 1; }
+  button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 9px; padding: 8px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  header button { pointer-events: auto; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+  #panel { position: fixed; left: 12px; top: 64px; bottom: 12px; width: 290px; background: rgba(255,255,255,.95); border-radius: 14px; box-shadow: 0 4px 24px rgba(0,0,0,.18); overflow: auto; padding: 14px 16px; transform: translateX(-120%); transition: transform .25s; }
+  body.panel-open #panel { transform: none; }
+  #panel h2 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
+  #panel h2:first-child { margin-top: 0; }
+  #layers label, .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 4px 0; cursor: pointer; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid button { padding: 7px 8px; font-size: 13px; }
+  input[type=range] { width: 100%; }
+  .hint { font-size: 12px; color: var(--muted); margin: 2px 0 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); padding: 4px 6px 4px 0; vertical-align: top; width: 45%; }
+  td { padding: 4px 0; border-bottom: 1px solid #eef2f5; }
+  #card, #tour { position: fixed; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px)); background: rgba(255,255,255,.97); border-radius: 14px; box-shadow: 0 6px 28px rgba(0,0,0,.22); padding: 14px 16px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  #tour { bottom: auto; top: 64px; }
+  #card h3, #tour h3 { margin: 0 0 6px; font-size: 17px; }
+  #card p, #tour p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.45; }
+  #card .x { position: absolute; right: 8px; top: 8px; border: 0; font-size: 22px; padding: 0 8px; background: transparent; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row button { flex: 1; }
+  .src { font-size: 12px; display: inline-block; padding: 2px 8px; border-radius: 999px; margin-bottom: 10px; background: #eef2f5; color: var(--muted); }
+  .src-fotos { background: #e5f4ea; color: #1d6b3a; }
+  .src-fábrica { background: #e6effa; color: #0b4f96; }
+  .src-ilustrativo { background: #fff3e0; color: #9a5400; }
+  .step { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  #soloBar { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); background: #10202e; color: #fff; border-radius: 999px; padding: 6px 8px 6px 16px; display: flex; gap: 10px; align-items: center; font-size: 14px; }
+  #soloBar button { padding: 4px 10px; }
+  #help { position: fixed; inset: 0; background: rgba(16,32,46,.45); display: grid; place-items: center; padding: 16px; }
+  #help[hidden] { display: none; }
+  #help .box { background: #fff; border-radius: 16px; max-width: 520px; padding: 20px 22px; font-size: 15px; line-height: 1.5; max-height: 90vh; overflow: auto; }
+  #help h3 { margin-top: 0; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 16px; color: var(--muted); background: #e8f2f8; }
+  body.planmode #app { background: #fff; }
+  @media (max-width: 700px) {
+    header h1 { font-size: 15px; } header h1 small { display: none; }
+    #panel { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 62vh; border-radius: 16px 16px 0 0; transform: translateY(110%); }
+    #tour { top: auto; bottom: 0; right: 0; left: 0; width: auto; border-radius: 16px 16px 0 0; }
+    #card { right: 0; left: 0; bottom: 0; width: auto; border-radius: 16px 16px 0 0; }
+    .tag { font-size: 11px; }
+    body.touring #card { display: none !important; }
+  }
+  /* ?shot: a clean frame for the link-preview picture */
+  body.shot header, body.shot #panel, body.shot .labels, body.shot #help, body.shot #card, body.shot #tour { display: none !important; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body class="panel-open">
+<div id="app"></div>
+<div id="loading">Armando el barco…</div>
+
+<header>
+  <h1>Kiltro <small>Jeanneau 57</small></h1>
+  <div class="sp"></div>
+  <button id="tourBtn" class="primary">▶ Recorrido</button>
+  <button id="helpBtn" aria-label="Ayuda">?</button>
+  <button id="panelToggle" aria-label="Panel">☰</button>
+</header>
+
+<aside id="panel">
+  <h2>Mirar desde</h2>
+  <div class="grid">
+    <button data-view="general">General</button><button data-view="perfil">Costado</button>
+    <button data-view="proa">Proa</button><button data-view="popa">Popa</button>
+    <button data-view="arriba">Arriba</button><button data-view="bajo">Bajo el agua</button>
+    <button data-view="cockpit">Cockpit</button><button data-view="salon">Salón</button>
+  </div>
+
+  <h2>Planos</h2>
+  <div class="grid">
+    <button data-plan="planta">Planta</button><button data-plan="perfil">Perfil</button>
+    <button data-plan="corte">Corte</button><button data-view="general">3D</button>
+  </div>
+
+  <h2>Capas</h2>
+  <div id="layers"></div>
+
+  <h2>Ver por dentro</h2>
+  <label class="chk"><input type="checkbox" id="ghost"> Casco transparente</label>
+  <label class="chk"><input type="checkbox" id="cutL"> Cortar por la mitad</label>
+  <div class="hint">Cortar de arriba hacia abajo</div>
+  <input type="range" id="cut" min="-1" max="4" step="0.05" value="4">
+
+  <h2>Despiece</h2>
+  <div class="hint">Separa las piezas hacia arriba y abajo</div>
+  <input type="range" id="explode" min="0" max="1" step="0.01" value="0">
+
+  <h2>Más</h2>
+  <label class="chk"><input type="checkbox" id="sailsOn"> Velas izadas</label>
+  <label class="chk"><input type="checkbox" id="labelsOn" checked> Nombres de las piezas</label>
+  <label class="chk"><input type="checkbox" id="waterOn" checked> Agua</label>
+  <div class="row" style="margin-top:6px"><button id="garageBtn">Abrir garaje</button></div>
+
+  <h2>Ficha técnica</h2>
+  <table id="facts"></table>
+  <p class="hint" style="margin-top:10px">Modelo hecho a mano, no oficial. Las medidas vienen de Jeanneau y de reseñas publicadas; la distribución, de las fotos de Kiltro. Los cables y cañerías son ilustrativos.</p>
+</aside>
+
+<div id="card" hidden></div>
+<div id="tour" hidden></div>
+<div id="soloBar" hidden><span>Mirando: <b id="soloName"></b></span><button id="soloExit">Ver todo</button></div>
+
+<div id="help" hidden><div class="box">
+  <h3>Cómo usarlo</h3>
+  <p><b>Girar:</b> arrastra con un dedo (o con el mouse).<br><b>Acercar:</b> pellizca con dos dedos (o la rueda del mouse).<br><b>Mover:</b> arrastra con dos dedos (o con el botón derecho).</p>
+  <p><b>Tocar una pieza</b> muestra qué es. "Ver sola" la deja aislada; "Acercar" vuela hasta ella.</p>
+  <p><b>Capas:</b> prende y apaga grupos (velas, interior, cables…).<br><b>Despiece:</b> separa la cubierta, el mástil y la quilla para ver lo de adentro.<br><b>Planos:</b> la planta y el perfil como un dibujo técnico.</p>
+  <p>Las etiquetas de color dicen de dónde viene cada cosa: <span class="src src-fábrica">Dato de fábrica</span> <span class="src src-fotos">Fotos de Kiltro</span> <span class="src">Estimado</span> <span class="src src-ilustrativo">Ilustrativo</span></p>
+  <div class="row"><button id="helpClose" class="primary">Entendido</button></div>
+</div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

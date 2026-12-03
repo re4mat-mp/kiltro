@@ -1,0 +1,47 @@
+# Kiltro · Jeanneau 57 in 3D
+
+An interactive 3D model of *Kiltro*, a Jeanneau 57 sailboat, anchored off the Amalfi coast. Made for my dad
+and the crew of next year's trip to explore the boat from a phone: outside, inside, rig, engine room and
+systems. The page is in Spanish.
+
+**Open it:** https://re4mat-mp.github.io/kiltro/
+
+![Kiltro off the Amalfi coast](img/og.jpg)
+
+## What you can do
+
+- **Guided tour** (`Recorrido`): eleven steps, from the keel under water to the tender coming out of its garage.
+- **Tap any part** to see what it is and where the information comes from.
+- **Layers**: hull, keel, deck, canvas, rig, sails, interior, engine, and the electrical, water and fuel runs.
+- **Look inside**: cut the boat at any height (dollhouse view), cut it in half, make the hull see-through, or
+  explode it into layers.
+- **Drawings**: plan, profile and section views with dimensions.
+- **Sails** up or furled, and the transom garage opening to launch the tender.
+
+## How true it is
+
+Every part carries a source tag: factory data (the Jeanneau 57 specifications), *Kiltro*'s own photos (layout,
+upholstery, deck finish), an estimate, or an illustration. The cable and pipe runs are illustrative: they show
+what connects to what, not the exact path of each wire. This is not an official Jeanneau model.
+
+## How it is built
+
+Plain HTML and JavaScript with [Three.js](https://threejs.org) from a CDN: no build step, no assets to
+download. The hull is generated from mathematical functions of length, height and beam; the sea, sky,
+mountains and villages are procedural too.
+
+```
+index.html        UI, styles, panel, tour box
+js/specs.js       dimensions and the spec sheet
+js/geom.js        hull shape functions, loft, foils
+js/hull.js        hull, transom garage, deck, keel and rudder
+js/rig.js         mast, boom, rigging, sails, deck gear, bimini
+js/interior.js    cabins, saloon, galley, nav station
+js/systems.js     engine, tanks, cable and pipe runs, tender
+js/scene.js       Amalfi coast: sea, sky, terrain, villages
+js/tour.js        the guided tour steps
+js/main.js        camera, layers, cuts, picking, labels
+research/specs.md the sourced specification notes
+```
+
+Run it locally with any static server, for example `python3 -m http.server`, and open `http://localhost:8000`.
